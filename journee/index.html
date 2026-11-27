@@ -1,0 +1,1065 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<base href="../">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Journée d'encodage</title>
+<meta name="theme-color" content="#f2b705">
+<link rel="manifest" href="journee/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{{padding-top:env(safe-area-inset-top,0px)}}
+body{{margin:0}}
+[hidden]{{display:none!important}}
+img{{max-width:100%}}
+/* Layout: one column phone shell, one question per screen, big action bar fixed at the bottom */
+:root{
+  --bg:#f3f2ee; --surface:#ffffff; --ink:#1d2328; --muted:#5d656c; --line:#d9d7d0;
+  --accent:#f2b705; --accent-ink:#1d2328; --ok:#2f7d4a; --ok-bg:#e3f1e7; --warn-bg:#fff4cc;
+  --display:"Archivo", "Arial Black", system-ui, sans-serif;
+  --body:"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#15191c; --surface:#1f2428; --ink:#eef0f1; --muted:#a3abb2; --line:#343b41;
+  --accent:#f5c22b; --accent-ink:#15191c; --ok:#6fcf8e; --ok-bg:#1d3326; --warn-bg:#3a3214; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#15191c; --surface:#1f2428; --ink:#eef0f1; --muted:#a3abb2; --line:#343b41;
+  --accent:#f5c22b; --accent-ink:#15191c; --ok:#6fcf8e; --ok-bg:#1d3326; --warn-bg:#3a3214; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:18px;line-height:1.4}
+.app{max-width:520px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 140px}
+h1,h2{font-family:var(--display);font-weight:800;text-wrap:balance;margin:0;line-height:1.1}
+h1{font-size:28px} h2{font-size:26px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.brand{font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.steps{display:flex;gap:6px;margin:4px 0 18px}
+.steps i{flex:1;height:8px;border-radius:4px;background:var(--line)}
+.steps i.on{background:var(--accent)}
+.hint{color:var(--muted);margin:8px 0 18px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,.tile:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:64px;border-radius:14px;
+  border:0;background:var(--accent);color:var(--accent-ink);font-family:var(--display);font-weight:800;font-size:21px;padding:12px 18px}
+.big.ghost{background:var(--surface);color:var(--ink);border:2px solid var(--line)}
+.big:disabled{opacity:.4;cursor:default}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);
+  padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.bar .in{max-width:520px;margin:0 auto;display:flex;gap:10px}
+.bar .back{flex:0 0 96px}
+.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.photos .ph{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--line);max-width:100%}
+.photos img{width:100%;height:100%;object-fit:cover;display:block}
+.photos .x{position:absolute;top:4px;right:4px;width:36px;height:36px;border-radius:50%;border:0;background:var(--surface);font-weight:700;font-size:20px}
+.camera{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;min-height:200px;border-radius:16px;
+  border:3px dashed var(--line);background:var(--surface);font-family:var(--display);font-weight:800;font-size:22px}
+.camera svg{width:56px;height:56px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:84px;border-radius:12px;border:2px solid var(--line);
+  background:var(--surface);padding:12px 14px;text-align:left}
+.tile b{font-family:var(--display);font-size:13px;letter-spacing:.1em;color:var(--muted)}
+.tile span{font-weight:700;font-size:19px;line-height:1.15}
+.tile.sel{border-color:var(--ink);background:var(--accent);color:var(--accent-ink)}
+.tile.sel b{color:var(--accent-ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}
+.chip{min-height:48px;padding:8px 16px;border-radius:24px;border:2px solid var(--line);background:var(--surface);font-weight:700;font-size:17px}
+.chip.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.zone{border-left:10px solid var(--zc)}.chip.zone.sel{background:var(--zc);border-color:var(--zc);color:#fff}
+label.f{display:block;font-weight:700;margin:14px 0 6px}
+input.t,textarea.t{width:100%;box-sizing:border-box;min-height:58px;border-radius:12px;border:2px solid var(--line);background:var(--surface);
+  color:var(--ink);font:inherit;font-size:20px;padding:10px 14px}
+.dims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dims input{text-align:center;font-variant-numeric:tabular-nums}
+.cm{position:relative}.cm input{padding-right:36px}.cm span{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-weight:700;font-size:15px;pointer-events:none}
+.dims small{display:block;text-align:center;color:var(--muted);font-size:14px;margin-top:4px}
+.qty{display:flex;align-items:center;gap:10px}
+.qty button{width:58px;height:58px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-size:28px;font-weight:700}
+.qty input{flex:1;text-align:center}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.recap dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0}
+.recap dt{color:var(--muted)} .recap dd{margin:0;font-weight:700;min-width:0;overflow-wrap:anywhere}
+.code{font-family:var(--display);font-weight:800;font-size:15px;letter-spacing:.08em;background:var(--ink);color:var(--bg);padding:3px 8px;border-radius:6px}
+.list{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.item{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:center;text-align:left;background:var(--surface);
+  border:1px solid var(--line);border-radius:14px;padding:10px}
+.thumb{width:72px;height:72px;border-radius:10px;background:var(--line);overflow:hidden;display:flex;align-items:center;justify-content:center;
+  font-family:var(--display);font-weight:800;color:var(--muted)}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.item .n{font-weight:700;font-size:19px} .item .d{color:var(--muted);font-size:15px}
+.pill{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--warn-bg)}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.sec{font-family:var(--display);font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:26px 0 0}
+pre.txt{white-space:pre-wrap;font-family:var(--body);font-size:16px;background:var(--bg);border-radius:10px;padding:12px;margin:12px 0 0}
+.toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);
+  padding:12px 20px;border-radius:24px;font-weight:700}
+.ex{font-size:12px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:1px 6px;margin-left:6px}
+@media (prefers-reduced-motion:no-preference){.tile,.chip,.big{transition:transform .08s}.tile:active,.chip:active,.big:active{transform:scale(.97)}}
+/* Protocole photo : une carte par photo demandée */
+.slot{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:center;background:var(--surface);border:2px solid var(--line);
+  border-radius:14px;padding:10px;margin-bottom:10px;text-align:left;width:100%;box-sizing:border-box}
+.slot.req{border-color:var(--ink)}
+.slot .pic{width:96px;height:96px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--muted)}
+.slot .pic img{width:100%;height:100%;object-fit:cover}
+.slot .pic svg{width:58px;height:58px}
+.slot h3{font-family:var(--display);font-weight:800;font-size:19px;margin:0 0 2px}
+.slot p{margin:0;color:var(--muted);font-size:15px;line-height:1.3}
+.slot .act{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.slot .act button{min-height:44px;padding:6px 14px;border-radius:22px;border:2px solid var(--line);background:var(--surface);font-weight:700;font-size:16px}
+.slot .act button.go{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.warn{background:var(--warn-bg);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:15px;font-weight:700}
+.tips{margin:6px 0 14px;color:var(--muted);font-size:15px}
+.tips summary{font-weight:700;cursor:pointer;min-height:40px;display:flex;align-items:center}
+.tips ul{margin:4px 0 0;padding-left:20px}
+.ia{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:9px;background:var(--ok-bg);color:var(--ok);vertical-align:middle;margin-left:6px}
+.wait{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:15px;margin:0 0 12px}
+.wait progress{flex:1;height:8px}
+.big.vif{background:#ffd800;color:#1d2328}
+body.journee .hint .code{font-size:34px;padding:6px 14px;border-radius:10px}
+/* Parcours de Saïd : boutons et choix sélectionnés en jaune vif */
+body.said .big.ghost,body.said .slot .act button,body.said .chip.sel,body.said .tile.sel{background:#ffd800;color:#1d2328;border-color:#ffd800}
+body.said .chip.sel,body.said .tile.sel{border-color:#1d2328}
+body.said .tile.sel b{color:#1d2328}
+body.said .steps i.on{background:#ffd800}
+.fait{background:var(--ok-bg);color:var(--ok);border-radius:10px;padding:6px 10px;margin-top:8px;font-size:14px;font-weight:700}
+.encours{color:var(--muted);font-size:14px;font-weight:700;margin-top:6px}
+.avap{display:flex;gap:8px;margin-top:10px}.avap .chip{flex:1}
+.revoir{width:100%;max-height:62vh;object-fit:contain;border-radius:14px;background:#000;margin-top:12px;display:block}
+.chips.gros .chip{min-height:60px;font-size:19px;padding:10px 20px}
+.sub{font-family:var(--display);font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+</style>
+
+</head>
+<body>
+<div class="app" id="app"></div>
+<div class="bar" id="bar"><div class="in" id="barIn"></div></div>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<input type="file" id="gal" accept="image/*" multiple hidden>
+<div class="toast" id="toast" hidden></div>
+<script src="essai/poids.js"></script>
+<script src="photo.js"></script>
+<script src="editeur.js"></script>
+<script>
+"use strict";
+const VERSION="9.5 (journée : reconnaît les annonces déjà encodées)";
+// Deux apps, un seul code : l'app du quotidien (/encodage/) et l'app de la journée d'encodage (/encodage/journee/),
+// qui garde ses fiches à part. Journée : prénom + équipe obligatoires, encodage d'office, état « Bon état » et provenance
+// « Inventaire » sans les demander, référence en très grand, numéro d'ordre par équipe (A-001…) pour les étiquettes.
+const JOURNEE=location.pathname.includes("/journee/");
+// ---------- Données de référence ----------
+// Préfixes et catégories : les noms doivent être identiques aux catégories du back-office Impulsion (vérifiés le 14/10/2026).
+const CATS=[
+ ["SA","Sanitaire"],["PA","Sanitaire","Paroi de douche"],["CH","Chassis","Châssis"],["PO","Portes"],["CAR","Carrelage"],["GRO","Gros œuvre"],
+ ["RA","Chauffage"],["ELEC","Electricité","Électricité"],["LUM","Electricité","Luminaires"],["BOI","Bois"],["PAR","Parquet & bardage"],["LAM","LAMBRIS/ Plafond","Lambris / Plafond"],["TOI","Toiture"],
+ ["ISO","Isolant"],["Q","Quincaillerie"],["OUT","Outillage"],["ELECTRO","Électro","Électroménager"],["DIV","Divers"]];
+// [préfixe, catégorie du site, libellé affiché sur le bouton (si différent)]
+const label=c=>{const x=CATS.find(x=>x[0]===c);return x?(x[2]||x[1]):""};
+const siteCat=c=>{const x=CATS.find(x=>x[0]===c);return x?x[1]:""};
+// Derniers numéros relevés dans l'export Impulsion du 14/10/2026 (modifiables dans Réglages).
+const LAST0={SA:138,PA:30,CH:110,PO:59,CAR:68,GRO:40,RA:49,ELEC:12,LUM:23,BOI:10,PAR:19,LAM:1,ELECTRO:1,TOI:8,ISO:6,Q:14,OUT:11,DIV:34};
+const SUGG={SA:["Évier","Lavabo","Vasque","WC","Baignoire","Bac de douche","Robinet","Meuble lavabo"],PA:["Paroi de douche","Porte de douche"],
+ CH:["Châssis PVC","Châssis bois","Châssis alu","Porte-fenêtre","Velux"],PO:["Porte intérieure","Porte chêne","Porte extérieure","Porte vitrée","Bloc-porte"],
+ CAR:["Carrelage sol","Faïence murale","Plinthes","Dalles"],GRO:["Briques","Blocs béton","Pavés","Poutrains","Linteau"],
+ RA:["Radiateur","Radiateur électrique","Thermostat","Vannes"],ELEC:["Prises","Interrupteurs","Variateur","Disjoncteurs","Câble"],
+ LUM:["Spot LED","Plafonnier","Applique","Réglette"],BOI:["Planches","Poutre","Panneau OSB","Panneau multiplex","Trespa"],
+ PAR:["Parquet","Bardage","Lames de terrasse"],LAM:["Lambris bois","Lambris PVC","Dalles de plafond"],ELECTRO:["Frigo","Four","Taque de cuisson","Hotte","Lave-vaisselle","Lave-linge"],TOI:["Tuiles","Ardoises","Gouttière","Tôles"],
+ ISO:["Laine de verre","Laine de roche","Panneau PIR","Polystyrène"],Q:["Poignées","Charnières","Serrures","Vis"],
+ OUT:["Scie","Outil électrique","Compresseur","Établi","Outil à main","Échelle"],DIV:["Mobilier","Palette","Vitre","Lot divers"]};
+// Valeurs alignées sur les filtres du moteur « Faire avec ».
+const ETATS=["Neuf","Très bon état","Bon état","À rafraîchir","Pour pièces"];
+// D'où vient le matériau : déposé par un particulier, collecté par l'équipe, ou récupéré via Intradel.
+const PROVENANCES=["Dépôt","Collecte","Intradel"];
+// Poids et emplacement dans l'entrepôt : mis de côté pour l'instant (demande de Jérôme, 23/10). Passer à true pour les remettre.
+const POIDS_EMPL=false;
+const UNITS=["pièce","m²","m courant","lot"];
+const MATIERES=["Bois massif","Panneau (multiplex, OSB, MDF)","Métal","Verre","Céramique","Pierre / béton","PVC / plastique","Textile"];
+const COULEURS=["Blanc","Noir","Gris / métal","Naturel","Brun","Beige","Couleur"];
+const LIEUX=["Intérieur","Extérieur","Les deux"];
+// Emplacement dans l'entrepôt : zone + travée + niveau (B3-1), « R » = réception, pas encore rangé.
+// Nombre de travées par zone d'après le plan provisoire, à ajuster avec les vraies mesures.
+const ZONES={A:["Gros œuvre, bois",4],B:["Sanitaire, isolant, toiture",4],C:["Vitrine",2],D:["Portes",12],E:["Châssis, radiateurs",12],F:["Petit matériel",3]};
+const ZONE_COUL={R:"#7b8480",A:"#a8642c",B:"#2c68a8",C:"#23857c",D:"#b83c33",E:"#7552a3",F:"#3f8a35"};
+const ZONE_CAT={GRO:"A",CAR:"A",BOI:"A",PAR:"A",LAM:"A",SA:"B",ISO:"B",TOI:"B",ELECTRO:"C",DIV:"C",PO:"D",CH:"E",PA:"E",RA:"E",Q:"F",ELEC:"F",LUM:"F",OUT:"F"};
+const emplParts=e=>{const m=/^([A-F])(\d+)?(?:-(\d))?$/.exec(e||"");return m?{z:m[1],t:m[2]||"",n:m[3]??""}:{z:e==="R"?"R":"",t:"",n:""}};
+// Ce que le nom dit déjà de la matière (la photo départage), du lieu et de la forme.
+const MAT_NOM={"Lavabo":["Céramique"],"Vasque":["Céramique","Verre","Pierre / béton"],"WC":["Céramique"],"Baignoire":["Céramique","PVC / plastique","Métal"],
+ "Bac de douche":["Céramique","PVC / plastique"],"Évier":["Métal","Céramique","Pierre / béton"],"Robinet":["Métal"],"Meuble lavabo":["Panneau (multiplex, OSB, MDF)","Bois massif"],
+ "Paroi de douche":["Verre"],"Porte de douche":["Verre"],"Châssis PVC":["PVC / plastique"],"Châssis bois":["Bois massif"],"Châssis alu":["Métal"],
+ "Porte-fenêtre":["PVC / plastique","Bois massif","Métal"],"Velux":["Bois massif","PVC / plastique"],"Porte intérieure":["Bois massif","Panneau (multiplex, OSB, MDF)"],
+ "Porte chêne":["Bois massif"],"Porte extérieure":["Bois massif","PVC / plastique","Métal"],"Porte vitrée":["Bois massif","Verre","Métal"],"Bloc-porte":["Bois massif","Panneau (multiplex, OSB, MDF)"],
+ "Carrelage sol":["Céramique","Pierre / béton"],"Faïence murale":["Céramique"],"Plinthes":["Céramique","Bois massif","Panneau (multiplex, OSB, MDF)"],"Dalles":["Céramique","Pierre / béton"],
+ "Briques":["Pierre / béton"],"Blocs béton":["Pierre / béton"],"Pavés":["Pierre / béton"],"Poutrains":["Pierre / béton"],"Linteau":["Pierre / béton","Métal","Bois massif"],
+ "Radiateur":["Métal"],"Vannes":["Métal"],"Prises":["PVC / plastique"],"Interrupteurs":["PVC / plastique"],"Disjoncteurs":["PVC / plastique"],
+ "Planches":["Bois massif"],"Poutre":["Bois massif"],"Panneau OSB":["Panneau (multiplex, OSB, MDF)"],"Panneau multiplex":["Panneau (multiplex, OSB, MDF)"],
+ "Parquet":["Bois massif","Panneau (multiplex, OSB, MDF)"],"Bardage":["Bois massif","PVC / plastique","Métal"],"Lames de terrasse":["Bois massif","PVC / plastique"],
+ "Lambris bois":["Bois massif"],"Lambris PVC":["PVC / plastique"],"Tuiles":["Céramique","Pierre / béton"],"Ardoises":["Pierre / béton"],"Gouttière":["Métal","PVC / plastique"],"Tôles":["Métal"],
+ "Panneau PIR":["PVC / plastique"],"Polystyrène":["PVC / plastique"],"Poignées":["Métal"],"Charnières":["Métal"],"Serrures":["Métal"],"Vis":["Métal"],
+ "Frigo":["Métal"],"Four":["Métal"],"Hotte":["Métal"],"Lave-vaisselle":["Métal"],"Lave-linge":["Métal"],"Palette":["Bois massif"],"Vitre":["Verre"]};
+const EXT=["Porte extérieure","Tuiles","Ardoises","Gouttière","Tôles","Pavés","Lames de terrasse","Bardage","Briques","Blocs béton","Poutrains","Châssis PVC","Châssis bois","Châssis alu","Porte-fenêtre","Velux","Palette"];
+const DEUX=["Planches","Poutre","Panneau OSB","Panneau multiplex","Trespa","Linteau","Outil électrique","Scie","Compresseur","Établi","Outil à main","Échelle","Charnières","Vis","Câble","Robinet"];
+const lieuNom=(cat,nom)=>EXT.includes(nom)||cat==="TOI"?"Extérieur":DEUX.includes(nom)||["OUT","Q","GRO","BOI"].includes(cat)?"Les deux":nom?"Intérieur":"";
+const FORMES={"Plaque":["Panneau OSB","Panneau multiplex","Trespa","Carrelage sol","Faïence murale","Dalles","Dalles de plafond","Tôles","Vitre","Panneau PIR","Polystyrène","Ardoises","Tuiles"],
+ "Barre / poutre":["Planches","Poutre","Linteau","Poutrains","Lames de terrasse","Bardage","Parquet","Lambris bois","Lambris PVC","Plinthes","Gouttière"],
+ "Rouleau":["Laine de verre","Laine de roche","Câble"],"Petite pièce":["Vis","Charnières","Poignées","Serrures","Prises","Interrupteurs","Vannes","Spot LED","Disjoncteurs","Robinet","Thermostat","Variateur"]};
+const formeNom=(cat,nom)=>{for(const k in FORMES)if(FORMES[k].includes(nom))return k;return ["CAR","TOI"].includes(cat)?"Plaque":["BOI","PAR","LAM"].includes(cat)?"Barre / poutre":nom?"Objet fini":""};
+// Estimation grossière d'après les mesures (cm) : ce que le client doit prévoir pour l'emporter.
+function transport(f){const d=[f.L,f.l,f.h].map(x=>parseFloat(String(x).replace(",","."))||0).sort((a,b)=>b-a);if(!d[0])return "";
+ return d[0]<=120&&d[1]<=80?"Voiture":d[0]<=250&&d[1]<=150?"Camionnette":"À plusieurs"}
+
+// ---------- Stockage (IndexedDB, sur le téléphone) ----------
+let idb;
+function openDb(){return new Promise((ok,ko)=>{// La version d'essai garde ses fiches à part, pour ne pas mélanger avec les vraies.
+const r=indexedDB.open(location.pathname.includes("/essai/")?"comptoir-essai":JOURNEE?"comptoir-journee":"comptoir",1);
+ r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("fiches",{keyPath:"id"});d.createObjectStore("reglages")};
+ r.onsuccess=()=>{idb=r.result;ok()};r.onerror=()=>ko(r.error)})}
+function tx(store,mode,fn){return new Promise((ok,ko)=>{const t=idb.transaction(store,mode),s=t.objectStore(store);const res=fn(s);
+ t.oncomplete=()=>ok(res&&res.result);t.onerror=()=>ko(t.error)})}
+const dbAll=()=>tx("fiches","readonly",s=>s.getAll());
+const dbPut=f=>tx("fiches","readwrite",s=>s.put(f));
+const dbDel=id=>tx("fiches","readwrite",s=>s.delete(id));
+const getSet=k=>tx("reglages","readonly",s=>s.get(k));
+const putSet=(k,v)=>tx("reglages","readwrite",s=>s.put(v,k));
+
+let fiches=[], LAST={...LAST0};
+async function load(){fiches=(await dbAll()).sort((a,b)=>b.cree-a.cree);const l=await getSet("last");if(l)LAST={...LAST0,...l};recoOn=(await getSet("reco"))!==false;ENVOI_URL=(await getSet("envoi"))||ENVOI_URL0;SITE_CLE=(await getSet("siteCle"))||"";SITE_API=(await getSet("siteApi"))||"";RESERVE=(await getSet("reserve"))||{};if(JOURNEE&&!EQUIPE)EQUIPE=(await getSet("equipe"))||"";PHOTO_OPTI=(await getSet("photoOpti"))!==false;PHOTO_FOND=(await getSet("photoFond"))!==false}
+
+// ---------- Outils ----------
+let screen="home", cur=null, step=0, openId=null;
+// Qui encode : demandé à chaque ouverture. Saïd a un parcours simplifié, Audrey l'app complète.
+// Un seul parcours, le parcours simple, pour tout le monde (Jérôme, 27/11/2026) : plus d'écran « Qui encode ? ».
+// Le prénom (ou le nom d'équipe) est demandé une fois sur le téléphone et suit chaque fiche jusqu'à la caisse.
+let qui="autre", nomAutre="", EQUIPE="";
+const EQUIPES=["A","B","C","D","E"];
+const ordreTxt=f=>f.equipe&&f.ordre?f.equipe+"-"+String(f.ordre).padStart(3,"0"):"";
+const simple=()=>qui==="said"||qui==="autre";
+const nomQui=()=>qui==="said"?"Saïd":qui==="audrey"?"Audrey":nomAutre||"Bénévole";
+// Encodage en cours gardé sur le téléphone : si l'app se ferme (appel, appareil photo, batterie), on le retrouve à la réouverture.
+let brouillon=null;
+function garderBrouillon(){if((screen==="wiz"||screen==="wizs")&&cur)putSet("brouillon",{cur,step,screen,qui,nomAutre,quand:Date.now()}).catch(()=>{})}
+function oublierBrouillon(){brouillon=null;putSet("brouillon",null).catch(()=>{})}
+let garderT;document.addEventListener("input",()=>{clearTimeout(garderT);garderT=setTimeout(garderBrouillon,400)});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")garderBrouillon()});
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// Dernières références réellement prises (stock publié par la caisse sur le site) : évite de redonner une référence existante.
+async function majLastStock(){try{const j=await (await fetch("../stock.json",{cache:"no-cache"})).json(),l={...LAST};let ch=false;
+ (j.articles||[]).forEach(x=>{const m=/^([A-Z]+)(\d+)$/.exec(x.r||"");if(m&&+m[2]>(l[m[1]]||0)&&+m[2]<1e5){l[m[1]]=+m[2];ch=true}});
+ if(ch){LAST=l;await putSet("last",l)}}catch(e){}}
+function maxLocal(cat){let n=Math.max(LAST[cat]||0,...(RESERVE[cat]||[]));fiches.forEach(f=>{if(f.cat===cat&&f.id!==cur?.id&&f.code.startsWith(cat)){const m=+f.code.slice(cat.length);if(m>n)n=m}});return n}
+function nextCode(cat){return cat+(maxLocal(cat)+1)}
+// Plusieurs téléphones en même temps (journée d'encodage) : les références viennent du site, qui ne donne jamais
+// deux fois le même numéro. Une référence affichée « à écrire » ne change JAMAIS ensuite.
+// - Le téléphone garde d'avance 3 numéros par catégorie (RESERVE), pris au site quand il y a du réseau :
+//   même sans réseau, la référence donnée est donc définitive.
+// - Réserve vide et pas de réseau : référence « provisoire », affichée comme telle (« n'écrivez rien »). Elle est confirmée
+//   par le site avant l'envoi, puis la fiche signale la référence à écrire sur l'objet (aEtiqueter).
+let RESERVE={}, resEnCours=null;
+const codeValide=f=>f.code&&f.code.startsWith(f.cat)&&/^\d+$/.test(f.code.slice(f.cat.length));
+async function demanderNumeros(cat,n){const r=await Promise.race([appelSite("e_ref",{p:cat,n,min:maxLocal(cat)}),new Promise((_,ko)=>setTimeout(()=>ko(new Error("lent")),8000))]);
+ if(!r.ok)throw new Error("site "+r.status);const j=await r.json();if(!j.de)throw new Error("réponse");const l=[];for(let k=j.de;k<=j.a;k++)l.push(k);return l}
+let remplissage=null;
+function remplirReserve(){if(!lieCaisse()||!navigator.onLine||remplissage)return remplissage;
+ return remplissage=(async()=>{try{for(const [c] of CATS){const l=RESERVE[c]||(RESERVE[c]=[]);if(l.length>=3)continue;
+   l.push(...await demanderNumeros(c,3-l.length));await putSet("reserve",RESERVE)}}catch(e){}finally{remplissage=null}})()}
+function prendreReserve(cat){const l=RESERVE[cat]||[];if(!l.length)return 0;const n=l.shift();putSet("reserve",RESERVE).catch(()=>{});setTimeout(remplirReserve,500);return n}
+function attribuerCode(f){if(f.type==="maj"&&f.code)return;
+ if(codeValide(f)&&(!lieCaisse()||!f.codeProv))return;
+ if(lieCaisse()){const n=prendreReserve(f.cat);
+  if(n){f.code=f.cat+n;f.codeSur=f.code;f.codeProv=false;return}
+  if(!codeValide(f))f.code=nextCode(f.cat);f.codeProv=true;reserverCode(f);return}
+ if(!codeValide(f))f.code=nextCode(f.cat)}
+// Réserve vide : on demande un numéro tout de suite ; s'il arrive avant l'enregistrement, la référence devient définitive.
+function reserverCode(f){if(!lieCaisse()||!f.codeProv)return;const cat=f.cat;
+ resEnCours=(async()=>{try{const [n]=await demanderNumeros(cat,1);if(f.cat!==cat||!f.codeProv)return;
+  f.code=cat+n;f.codeSur=f.code;f.codeProv=false;LAST={...LAST,[cat]:Math.max(LAST[cat]||0,n)};putSet("last",LAST).catch(()=>{});
+  document.querySelectorAll("[data-code]").forEach(e=>e.textContent=f.code);document.querySelectorAll("[data-ok]").forEach(e=>e.hidden=false);document.querySelectorAll("[data-prov]").forEach(e=>e.hidden=true)}
+  catch(e){}finally{resEnCours=null}})()}
+// Avant l'envoi : les références provisoires sont confirmées par le site (jamais envoyées telles quelles).
+async function confirmerCodes(list){for(const f of list){if(!f.codeProv||(f.type==="maj"&&!f.codeNouveau))continue;const [n]=await demanderNumeros(f.cat,1);
+ f.code=f.cat+n;f.codeSur=f.code;f.codeProv=false;f.aEtiqueter=1;await dbPut(f)}}
+const blocCode=(avant,apres)=>`<div data-ok ${cur.codeProv?"hidden":""}>${avant}<span class="code" data-code>${cur.codeProv?"":esc(cur.code)}</span>${apres}</div>
+ <div class="warn" data-prov ${cur.codeProv?"":"hidden"}>Pas de réseau : la référence n'est pas encore confirmée. <b>N'écrivez rien sur l'objet.</b> Mettez-le de côté avec un papier « à étiqueter » : la référence s'affichera dans la liste dès le retour du réseau.</div>`;
+function dimTxt(f){const d=[f.L,f.l,f.h].filter(Boolean);return d.length?d.join(" × ")+" cm":""}
+// L1 ≥ L2 ≥ L3 : les mesures sont toujours rangées de la plus grande à la plus petite (cm)
+function trierDims(f){const v=[f.L,f.l,f.h].map(x=>String(x??"").trim()).filter(Boolean).sort((a,b)=>(parseFloat(b.replace(",","."))||0)-(parseFloat(a.replace(",","."))||0));[f.L,f.l,f.h]=[v[0]||"",v[1]||"",v[2]||""]}
+// Matière, couleur et intérieur/extérieur : remplis par la reconnaissance, gardés en arrière-plan (tags pour le site),
+// plus demandés ni écrits dans le texte de l'annonce (demande de Jérôme du 27/11/2026 : beaucoup de matériaux composites).
+function descr(f){return [f.etat,dimTxt(f)?"Dimensions : "+dimTxt(f):"","Vendu par "+f.unite,f.note].filter(Boolean).join(" · ")}
+function toast(t){const el=$("#toast");el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2200)}
+function bar(html){$("#barIn").innerHTML=html}
+const today=()=>new Date().toISOString().slice(0,10);
+const photoName=(f,i)=>`${f.code}-${i+1}.jpg`;
+
+// Envoi direct par e-mail à Audrey : un petit relais Google (outils/envoi-audrey.gs) reçoit le fichier et l'envoie avec la pièce jointe.
+// Son adresse (lien « /exec ») se colle dans Réglages, ou ici une fois pour toutes.
+const DEST="audrey@la-pile.be", ENVOI_URL0="", ENVOI_CLE="comptoir-pile-2026";
+let ENVOI_URL=ENVOI_URL0;
+const marquerEnvoye=async list=>{const d=new Date().toLocaleDateString("fr-BE");for(const f of list){f.envoye=d;await dbPut(f)}
+ const l={...LAST};list.forEach(f=>{const m=+f.code.slice(f.cat.length);if(m>(l[f.cat]||0))l[f.cat]=m});LAST=l;await putSet("last",l)};
+// Envoi automatique (journée d'encodage, Jérôme 27/11/2026 : aucune fiche ne doit jamais être perdue).
+// Chaque fiche part au serveur dès qu'elle est enregistrée. Elle n'est marquée « envoyée » qu'après la réponse du serveur ;
+// sans réseau, elle reste « à envoyer » sur le téléphone et repart toute seule (au retour du réseau et chaque minute).
+// Un seul envoi à la fois ; la caisse ne crée jamais deux fois la même fiche (identifiant de fiche).
+let envoiVerrou=null;
+function envoiFile(suivi=()=>{}){const p=(envoiVerrou||Promise.resolve()).catch(()=>{}).then(async()=>{await load();
+ const l=fiches.filter(f=>!f.envoye);if(l.length)await envoyerCaisse(l,suivi);return l.length});envoiVerrou=p;return p}
+async function envoiAuto(){if(!lieCaisse()||!navigator.onLine||!fiches.some(f=>!f.envoye))return;
+ try{const n=await envoiFile();if(n&&screen==="home")render();if(n)toast(n>1?n+" fiches envoyées à la caisse":"Fiche envoyée à la caisse")}catch(e){}}
+// Envoi à la caisse : le fichier habituel (fiches + photos) est déposé sur le serveur du site comptoir-materiaux.be
+// (api/index.php, dossier envois/ jamais servi au public). La caisse l'affiche dans l'onglet Stock avec un lien pour l'ouvrir.
+// Même clé que la caisse (Réglages des deux côtés). Avant le 30/10/2026, cela passait par le dépôt GitHub (bac à sable).
+let SITE_CLE="",SITE_API="";
+// Adresse de l'API : celle du réglage, sinon celle du site où l'app est ouverte (…/encodage/ → …/api/index.php).
+const apiSite=()=>(SITE_API||(/^https?:$/.test(location.protocol)&&!/github\.io$/.test(location.hostname)?new URL("../api/",document.baseURI).href:"")).replace(/\/?(index\.php)?$/,"/index.php");
+const lieCaisse=()=>!!(SITE_CLE&&apiSite());
+const appelSite=(a,get,corps)=>{const u=new URL(apiSite());u.searchParams.set("a",a);Object.entries(get).forEach(([k,v])=>u.searchParams.set(k,v));
+ return fetch(u,{method:"POST",cache:"no-store",headers:{"X-Cle-Caisse":SITE_CLE},body:corps??""})};
+// Vérifie la clé dès l'enregistrement : mieux vaut le savoir dans les Réglages qu'au moment d'envoyer.
+async function testerCle(){try{let r=await appelSite("e_test",{});if(r.status===404)r=await appelSite("c_fichiers",{dossier:"envois"});
+ return r.status===403?"Le site refuse cette clé : recopiez-la en entier":!r.ok?"Le site ne répond pas ("+r.status+")":""}catch(e){return navigator.onLine?"Site introuvable : vérifiez l'adresse":""}}
+async function numeroterOrdre(list){for(const f of list.slice().sort((x,y)=>x.cree-y.cree)){if(!f.equipe||f.ordre)continue;
+ const [n]=await demanderNumeros("EQ"+f.equipe,1);f.ordre=n;await dbPut(f)}}
+async function envoyerCaisse(list,suivi){await confirmerCodes(list);await numeroterOrdre(list);const P=paquets(list,6e6),pile=n=>String(n).padStart(2,"0"),t=new Date();
+ const base=`${t.getFullYear()}-${pile(t.getMonth()+1)}-${pile(t.getDate())}-${pile(t.getHours())}h${pile(t.getMinutes())}`;
+ for(let i=0;i<P.length;i++){const l=P[i],par=[...new Set(l.map(f=>f.par).filter(Boolean))].join(" et ")||"app d'encodage";suivi(i,P.length);
+  // Le nom du fichier dit déjà quand, qui et combien : la caisse affiche la liste sans tout télécharger.
+  const qui_=par.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  const nom=`${base}-${qui_}-${l.length}f-${Math.random().toString(36).slice(2,6)}${P.length>1?"-"+(i+1):""}`;
+  const contenu=JSON.stringify({quand:t.toISOString(),par,n:l.length,nPhotos:l.reduce((s,f)=>s+f.photos.length,0),
+   liste:l.map(f=>({code:f.code,nom:f.type==="maj"?(f.statut==="introuvable"?"introuvable":titrePropose(f)):f.nom,note:f.note||""})),
+   fichier:`comptoir-${today()}${P.length>1?"-"+(i+1):""}.html`,html:reportHtml(l),
+   // Les fiches elles-mêmes : la caisse les ajoute directement au stock (et donc au site), photos comprises.
+   fiches:l.map(f=>({type:f.type||"",id:f.id,equipe:f.equipe||"",ordre:f.ordre||0,code:f.code,nom:f.nom,titre:f.type==="maj"?titrePropose(f):"",annonce:f.annonce||"",statut:f.statut||"",cat:f.cat,
+    L:f.L,l:f.l,h:f.h,matiere:f.matiere||"",couleur:f.couleur||"",etat:f.etat||"",qte:f.qte,unite:f.unite||"pièce",prix:f.prix||"",prov:f.prov||"",
+    empl:f.empl||"",poids:f.poids||"",poidsEst:!!f.poidsEst,note:f.note||"",descr:descr(f),par:f.par||"",cree:f.cree,sansDim:!!f.sansDim,lieu:f.lieu||"",photos:(f.photos||[]).filter(Boolean)}))});
+  const r=await appelSite("c_ecrire",{chemin:`envois/${nom}.json`},contenu);
+  if(!r.ok)throw new Error(r.status===403?"clé de la caisse refusée":r.status===413?"envoi trop lourd pour le site":"le site répond "+r.status);
+  await marquerEnvoye(l)}}
+// Les photos pèsent lourd : plusieurs envois si besoin (environ 15 Mo par e-mail).
+function paquets(list,max=15e6){const P=[];let p=[],t=0;for(const f of list){const n=f.photos.reduce((s,x)=>s+x.length,0)+5000;if(p.length&&t+n>max){P.push(p);p=[];t=0}p.push(f);t+=n}if(p.length)P.push(p);return P}
+async function envoyerAudrey(list,suivi){const P=paquets(list),jour=new Date().toLocaleDateString("fr-BE");
+ for(let i=0;i<P.length;i++){const l=P[i],par=[...new Set(l.map(f=>f.par).filter(Boolean))].join(" et ");suivi(i,P.length);
+  const objet=`Comptoir – ${l.length} matériau${l.length>1?"x":""} encodé${l.length>1?"s":""} le ${jour}${P.length>1?` (${i+1}/${P.length})`:""}`;
+  const texte=`Bonjour Audrey,\n\nVoici ${l.length} matériau${l.length>1?"x":""}${par?" encodé"+(l.length>1?"s":"")+" par "+par:""} :\n\n`+l.map(f=>f.code+"  "+(f.type==="maj"?(f.statut==="introuvable"?"introuvable":"annonce complétée"):f.nom)+(f.note?"  ("+f.note+")":"")).join("\n")
+   +`\n\nOuvrez la pièce jointe dans le navigateur : elle contient le fichier d'import pour Impulsion et les photos nommées avec leur référence.\n\nL'app d'encodage`;
+  const r=await fetch(ENVOI_URL,{method:"POST",body:JSON.stringify({cle:ENVOI_CLE,objet,texte,fichier:`comptoir-${today()}${P.length>1?"-"+(i+1):""}.html`,html:reportHtml(l)})});
+  const j=await r.json();if(!j.ok)throw new Error(j.err||"refusé");await marquerEnvoye(l)}}
+
+// Fichier d'import Impulsion : séparateur « ; », encodage Windows-1252 comme leur export.
+// Image : noms de toutes les photos séparés par « # » (séparateur demandé par Impulsion) ; Impulsion les demande à l'étape « Importer les images associées ».
+const HEAD=["Référence","Nom","Catégories","Stock","Prix de vente TTC","Description","Image"];
+function csvText(list){const q=v=>{v=String(v??"");return /[;"\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ return [HEAD].concat(list.map(f=>[f.code,f.nom,siteCat(f.cat),f.qte,String(f.prix||"").replace(".",","),descr(f),f.photos.map((_,i)=>photoName(f,i)).join("#")])).map(r=>r.map(q).join(";")).join("\r\n")+"\r\n"}
+// Fichier des caractéristiques pour l'outil « Faire avec » (onglet Fiches) : UTF-8, séparateur « ; ».
+const HEAD_FICHES=["Référence","Nom","Catégorie","L1 (cm)","L2 (cm)","L3 (cm)","Matière","Couleur","Intérieur / extérieur","État","Forme","Transport","Quantité","Unité","Arrivée","Photos"].concat(POIDS_EMPL?["Emplacement","Poids (kg)","Poids estimé"]:[],["Provenance"]);
+function fichesCsv(list){const q=v=>{v=String(v??"");return /[;"\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ return "﻿"+[HEAD_FICHES].concat(list.map(f=>[f.code,f.nom,siteCat(f.cat),f.L,f.l,f.h,f.matiere,f.couleur,f.lieu,f.etat,formeNom(f.cat,f.nom),transport(f),f.qte,f.unite,
+  new Date(f.cree).toISOString().slice(0,10),f.photos.map((_,i)=>photoName(f,i)).join("#")].concat(POIDS_EMPL?[f.empl||"",f.poids||"",f.poids&&f.poidsEst?"oui":""]:[],[f.prov||""]))).map(r=>r.map(q).join(";")).join("\r\n")+"\r\n"}
+// Tableau des annonces existantes vérifiées au comptoir (rien n'est importé automatiquement).
+const HEAD_MAJ=["Référence","Statut","Titre actuel","Titre proposé","Catégorie","Stock compté","Description proposée","Photos"].concat(POIDS_EMPL?["Emplacement"]:[]);
+// Titre pour le site : le titre nettoyé (ou le nom), avec les mesures si le titre n'en a pas.
+function titrePropose(f){const d=[f.L,f.l,f.h].filter(Boolean),t=f.titreBase||f.nom;return t+(d.length&&!/\d/.test(t)?" – "+d.join(" × ")+" cm":"")}
+function majCsv(list){const q=v=>{v=String(v??"");return /[;"\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ return [HEAD_MAJ].concat(list.map(f=>f.statut==="introuvable"?[f.code,"Introuvable ou vendu",f.titreActuel,"","","0","","",""]:
+  [f.code,f.codeNouveau?"Nouvelle référence (écrite sur l'objet)":"Vérifiée",f.titreActuel,titrePropose(f),siteCat(f.cat),f.qte,descr(f),f.photos.map((_,i)=>photoName(f,i)).join("#")].concat(POIDS_EMPL?[f.empl||""]:[]))).map(r=>r.map(q).join(";")).join("\r\n")+"\r\n"}
+const CP={0x20AC:0x80,0x201A:0x82,0x192:0x83,0x201E:0x84,0x2026:0x85,0x2020:0x86,0x2021:0x87,0x2C6:0x88,0x2030:0x89,0x160:0x8A,0x2039:0x8B,0x152:0x8C,0x17D:0x8E,
+ 0x2018:0x91,0x2019:0x92,0x201C:0x93,0x201D:0x94,0x2022:0x95,0x2013:0x96,0x2014:0x97,0x2DC:0x98,0x2122:0x99,0x161:0x9A,0x203A:0x9B,0x153:0x9C,0x17E:0x9E,0x178:0x9F};
+function cp1252(s){const out=new Uint8Array(s.length);let n=0;for(const ch of s){const c=ch.codePointAt(0);
+ out[n++]=c<0x80||(c>=0xA0&&c<=0xFF)?c:(CP[c]??0x3F)}return out.slice(0,n)}
+function dataUrlToBlob(u){const [h,b]=u.split(",");const bin=atob(b),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:h.slice(5,h.indexOf(";"))})}
+// Android renomme les fichiers partagés (« share… »). On envoie donc une seule page HTML
+// qui contient le fichier d'import et les photos, avec des boutons qui les téléchargent sous leur vrai nom.
+function b64(bytes){let s="";for(let i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));return btoa(s)}
+function reportHtml(list){
+ const neufs=list.filter(f=>f.type!=="maj"), maj=list.filter(f=>f.type==="maj"), list0=list;list=neufs.concat(maj.filter(f=>f.statut!=="introuvable"));
+ const csvName=`import-${today()}.csv`, csv64=b64(cp1252(csvText(neufs)));
+ const mName=`mises-a-jour-${today()}.csv`, m64=b64(cp1252(majCsv(maj)));
+ const fName=`caracteristiques-${today()}.csv`, f64=b64(new TextEncoder().encode(fichesCsv(list)));
+ const cards=list0.map(f=>`<section><h2><span class="ref">${esc(f.code)}</span> ${esc(f.type==="maj"?titrePropose(f):f.nom)}${f.type==="maj"?` <small>(${f.statut==="introuvable"?"introuvable au comptoir":"annonce existante"})</small>`:""}</h2>
+  <p>${esc(siteCat(f.cat))} · stock ${esc(f.qte)} ${esc(f.unite)}${f.prix?" · "+esc(f.prix)+" €":" · prix à fixer"}${POIDS_EMPL&&f.empl?" · rangé en "+esc(f.empl):""}</p><p class="d">${esc(descr(f))}</p>
+  <div class="ph">${f.photos.map((p,i)=>`<figure><img src="${p}" alt=""><figcaption>${photoName(f,i)}</figcaption></figure>`).join("")}</div>
+  ${f.photos.length?`<button data-ref="${esc(f.code)}">Télécharger les ${f.photos.length} photo${f.photos.length>1?"s":""} de ${esc(f.code)}</button>`:""}</section>`).join("");
+ const photos=JSON.stringify(Object.fromEntries(list.map(f=>[f.code,f.photos.map((p,i)=>[photoName(f,i),p])]))).replace(/</g,"\\u003c");
+ return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Comptoir – envoi du ${today()}</title><style>
+body{font:17px/1.4 system-ui,sans-serif;max-width:900px;margin:0 auto;padding:16px;background:#f3f2ee;color:#1d2328}
+h1{font-size:26px}h2{font-size:20px;margin:0 0 4px}.ref{background:#1d2328;color:#fff;padding:2px 8px;border-radius:6px;font-size:16px}
+section,.top{background:#fff;border:1px solid #d9d7d0;border-radius:12px;padding:14px;margin:12px 0}.d{color:#5d656c}
+.ph{display:flex;flex-wrap:wrap;gap:8px}figure{margin:0;width:150px}img{width:150px;height:150px;object-fit:cover;border-radius:8px}figcaption{font-size:13px;color:#5d656c}
+button{font:inherit;font-weight:700;background:#f2b705;border:0;border-radius:10px;padding:12px 18px;margin-top:10px;cursor:pointer}
+ol{padding-left:20px}</style></head><body>
+<h1>Envoi du comptoir – ${new Date().toLocaleDateString("fr-BE")}</h1>
+<div class="top">${neufs.length?`<p><b>Nouveaux produits (${neufs.length})</b></p><ol><li>Téléchargez le fichier d'import et toutes les photos (boutons 1 et 2), puis importez le fichier dans Impulsion (Gestion des produits › Importation).</li>
+<li>À l'étape « Importer les images associées », touchez + Ajouter, choisissez les photos téléchargées (celles qui finissent par -1.jpg suffisent), puis « Traiter les photos ».</li>
+<li>S'il y a d'autres photos (-2.jpg, -3.jpg), ajoutez-les dans Impulsion : crayon › onglet Images › + Ajouter.</li>
+<li>Vérifiez le prix, puis mettez en ligne.</li></ol>
+<button id="csv">1. Télécharger le fichier d'import (${neufs.length} produit${neufs.length>1?"s":""})</button><br>`:""}
+${maj.length?`<p><b>Annonces existantes vérifiées (${maj.length})</b> : le tableau des mises à jour donne, par référence, le titre et la description proposés, le stock compté et les articles introuvables. Rien n'est changé dans Impulsion : à reporter à la main quand vous le décidez.</p>
+<button id="maj">Télécharger le tableau des mises à jour (${maj.length})</button><br>`:""}
+<button id="all">2. Télécharger toutes les photos (${list.reduce((n,f)=>n+f.photos.length,0)})</button><br>
+<button id="fiches" style="background:#fff;border:2px solid #d9d7d0">3. Caractéristiques pour l'outil « Faire avec » (facultatif)</button>
+<p class="d">Si le navigateur demande d'autoriser plusieurs téléchargements, répondez Autoriser.</p></div>
+${cards}
+<script>
+const P=${photos};
+function dl(name,url){const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove()}
+if(document.getElementById("csv"))document.getElementById("csv").onclick=()=>dl(${JSON.stringify(csvName)},"data:text/csv;base64,${csv64}");
+if(document.getElementById("maj"))document.getElementById("maj").onclick=()=>dl(${JSON.stringify(mName)},"data:text/csv;base64,${m64}");
+document.getElementById("fiches").onclick=()=>dl(${JSON.stringify(fName)},"data:text/csv;charset=utf-8;base64,${f64}");
+document.getElementById("all").onclick=()=>Object.values(P).flat().forEach(([n,u],i)=>setTimeout(()=>dl(n,u),i*400));
+document.querySelectorAll("[data-ref]").forEach(b=>b.onclick=()=>P[b.dataset.ref].forEach(([n,u],i)=>setTimeout(()=>dl(n,u),i*400)));
+<\/script></body></html>`}
+function exportFile(list){return new File([reportHtml(list)],`comptoir-${today()}.html`,{type:"text/html"})}
+function download(file){const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+
+// ---------- Écrans ----------
+function render(){
+ const a=$("#app");window.scrollTo(0,0);document.body.classList.toggle("said",simple());document.body.classList.toggle("journee",JOURNEE);
+ if(screen==="home"&&brouillon)return ecranBrouillon(a);
+ if((screen==="home"&&!nomAutre)||screen==="quiAutre")return JOURNEE?ecranJournee(a):ecranAutre(a);
+ if(screen==="reference")return ecranReference(a);
+ if(screen==="doublon")return ecranDoublon(a);
+ if(screen==="home"&&simple())return accueilSaid(a);
+ if(screen==="home"){
+  const todo=fiches.filter(f=>!f.envoye), done=fiches.filter(f=>f.envoye);
+  const row=ligneFiche;
+  a.innerHTML=`<div class="top"><span class="brand">Audrey</span><span><button class="chip" id="qui">Changer</button> <button class="chip" id="set">Réglages</button></span></div>
+   <h1>Matériaux reçus</h1><p class="hint">Un matériau arrive au comptoir ? Appuyez sur le bouton jaune et laissez-vous guider.</p>
+   <button class="big" id="new" style="margin-top:4px">+ Nouveau</button>
+   <p class="sec">À envoyer au bureau (${todo.length})</p><div class="list">${todo.map(row).join("")||'<p class="hint">Rien en attente.</p>'}</div>
+   ${done.length?`<p class="sec">Déjà envoyés (${done.length})</p><div class="list">${done.map(row).join("")}</div>`:""}
+   <p class="hint" style="text-align:center;font-size:14px;margin-top:28px">Version ${VERSION}</p>`;
+  bar((todo.length?`<button class="big ghost" id="exp" style="flex:0 0 42%">Envoyer (${todo.length})</button>`:"")+`<button class="big ghost" id="ann">Compléter les annonces existantes</button>`);
+  if($("#exp"))$("#exp").onclick=()=>{screen="export";render()};
+  $("#set").onclick=()=>{screen="reglages";render()};
+  $("#qui").onclick=()=>{qui=null;render()};
+  $("#ann").onclick=()=>{screen="annonces";render()};
+  $("#new").onclick=()=>{cur=nouvelleFiche("Audrey");step=0;screen="wiz";render()};
+  a.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{openId=b.dataset.open;screen="detail";render()});
+ }
+ else if(screen==="detail"){
+  const f=fiches.find(x=>x.id===openId);
+  a.innerHTML=`<div class="top"><span class="brand">Fiche</span><span class="code">${esc(f.code)}</span></div>
+   <h1>${esc(f.nom)}</h1>
+   ${f.photos.length?`<div class="photos" style="margin-top:14px">${f.photos.map((p,i)=>`<div class="ph"><img src="${p}" alt="${photoName(f,i)}"></div>`).join("")}</div>`:""}
+   <div class="card recap" style="margin-top:14px"><dl><dt>Catégorie</dt><dd>${esc(label(f.cat))}</dd><dt>Stock</dt><dd>${esc(f.qte)} ${esc(f.unite)}</dd>
+   <dt>Prix</dt><dd>${f.prix?esc(f.prix)+" €":"à fixer"}</dd><dt>Description</dt><dd>${esc(descr(f))}</dd></dl></div>
+   <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px">
+   ${f.aEtiqueter?`<div class="warn">Référence confirmée : écrivez <b>${esc(f.code)}</b> sur l'objet mis de côté.</div><button class="big vif" id="ecrit">C'est écrit sur l'objet</button>`:""}
+   <button class="big ghost" id="edit">Modifier</button><button class="big ghost" id="del">Supprimer</button>
+   ${f.envoye?`<button class="big ghost" id="again">Remettre dans « à envoyer »</button>`:""}</div>`;
+  bar(`<button class="big" id="bk">Retour</button>`);
+  $("#bk").onclick=()=>{screen="home";render()};
+  $("#edit").onclick=()=>{cur=JSON.parse(JSON.stringify(f));step=0;screen=simple()&&f.type!=="maj"?"wizs":"wiz";render()};
+  $("#del").onclick=async()=>{const b=$("#del");if(!b.dataset.c){b.dataset.c=1;b.textContent="Appuyez encore pour supprimer";return}
+   await dbDel(f.id);await load();toast("Fiche supprimée");screen="home";render()};
+  if($("#ecrit"))$("#ecrit").onclick=async()=>{delete f.aEtiqueter;await dbPut(f);toast("Merci");render()};
+  if($("#again"))$("#again").onclick=async()=>{f.envoye="";await dbPut(f);toast("Remis à envoyer");screen="home";render()};
+ }
+ else if(screen==="export"){
+  const todo=fiches.filter(f=>!f.envoye), nPh=todo.reduce((s,f)=>s+f.photos.length,0);
+  const canShare=!!(navigator.canShare&&navigator.canShare({files:[new File(["x"],"t.html",{type:"text/html"})]}));
+  const caisse=lieCaisse(),direct=caisse||!!ENVOI_URL;
+  a.innerHTML=`<div class="top"><span class="brand">Envoi au bureau</span></div>
+   <h1>${todo.length} matériau${todo.length>1?"x":""}, ${nPh} photo${nPh>1?"s":""}</h1>
+   <p class="hint">${caisse?`Appuyez sur le bouton jaune : tout part dans la caisse, onglet <b>Stock</b>, où Audrey ouvre les annonces et les photos.`:direct?`Appuyez sur le bouton jaune : tout part par e-mail à <b>${DEST}</b>.`:`Appuyez sur le bouton jaune, puis choisissez <b>Drive</b> et le dossier <b>À encoder</b>.<br><span class="warn" style="display:block;margin-top:6px">Ce téléphone n'est pas encore relié à la caisse : entrez la clé de la caisse dans <b>Réglages</b>.</span>`}</p>
+   <div class="card"><pre class="txt">${todo.map(f=>f.code+"  "+(f.type==="maj"?(f.statut==="introuvable"?"introuvable":"annonce complétée"):"nouveau : "+f.nom)).map(esc).join("\n")}</pre></div>
+   <p class="hint" id="etatEnvoi">Un seul fichier part au bureau. Sur l'ordinateur, Audrey l'ouvre : il contient le fichier d'import pour Impulsion et les photos de chaque produit, nommées avec leur référence.</p>
+   ${direct?`<button class="big ghost" id="autre">Pas de réseau ? Envoyer autrement</button>`:`<button class="big ghost" id="sent">C'est bien envoyé</button>`}`;
+  bar(`<button class="big ghost back" id="bk">Retour</button><button class="big vif" id="go">${caisse?"Envoyer à la caisse":direct?"Envoyer à Audrey":canShare?"Envoyer":"Télécharger"}</button>`);
+  $("#bk").onclick=()=>{screen="home";render()};
+  const partager=async()=>{const files=[exportFile(todo)];
+   if(canShare){try{await navigator.share({files,title:"Comptoir – import "+today()});toast("Envoyé ? Appuyez sur « C'est bien envoyé »")}catch(e){if(e.name!=="AbortError")toast("L'envoi n'a pas marché, réessayez")}}
+   else{download(files[0]);toast("Fichier téléchargé")}};
+  if(direct){
+   $("#go").onclick=async()=>{const b=$("#go");b.disabled=true;
+    try{await (caisse?(l,s)=>envoiFile(s):envoyerAudrey)(todo,(i,n)=>{b.textContent=n>1?`Envoi ${i+1} sur ${n}…`:"Envoi en cours…"});await load();toast(caisse?"Envoyé à la caisse":"Envoyé à Audrey");screen="home";render()}
+    catch(e){await load();b.disabled=false;b.textContent="Réessayer";$("#etatEnvoi").innerHTML=`<span class="warn" style="display:block">L'envoi n'a pas marché (${esc(navigator.onLine?e.message:"pas de réseau")}). Les fiches restent dans « À envoyer » : réessayez plus tard, ou envoyez autrement.</span>`}};
+   $("#autre").onclick=()=>{const u=ENVOI_URL,j=SITE_CLE;ENVOI_URL="";SITE_CLE="";render();ENVOI_URL=u;SITE_CLE=j}}
+  else{
+   $("#go").onclick=partager;
+   $("#sent").onclick=async()=>{await marquerEnvoye(todo);toast("Marqué comme envoyé");screen="home";render()}}
+ }
+ else if(screen==="annonces")ecranAnnonces(a);
+ else if(screen==="annonce")ecranAnnonce(a);
+ else if(screen==="reglages"){
+  a.innerHTML=`<div class="top"><span class="brand">Réglages</span></div><h1>Derniers numéros utilisés</h1>
+   <p class="hint">Pour la gestionnaire. L'app continue la numérotation à partir de ces numéros. À corriger si une référence a été créée directement sur le site.</p>
+   <div class="card recap"><dl>${CATS.map(([c])=>`<dt><span class="code">${c}</span> ${esc(label(c))}</dt><dd><input class="t" style="min-height:44px;font-size:18px" inputmode="numeric" data-last="${c}" value="${LAST[c]||0}"></dd>`).join("")}</dl></div>
+   <h1 style="margin-top:28px">Liaison avec la caisse</h1>
+   <p class="hint">La même clé que dans les Réglages de la caisse. Une fois remplie, « Envoyer » dépose les fiches et les photos dans la caisse (onglet Stock).</p>
+   <label class="f" for="siteCle">Clé de la caisse</label><input class="t" id="siteCle" type="password" autocomplete="off" style="font-size:16px" placeholder="${SITE_CLE?"enregistrée (laisser vide pour garder)":"la même que dans la caisse"}">
+   <label class="f" for="siteApi">Adresse du site (à laisser vide si l'app est ouverte depuis le site)</label><input class="t" id="siteApi" style="font-size:16px" placeholder="${esc(apiSite()||"https://www.comptoir-materiaux.be/api/")}" value="${esc(SITE_API)}">
+   ${lieCaisse()?`<div class="chips"><button class="chip" id="delier">Délier de la caisse</button></div>`:""}
+   <h1 style="margin-top:28px">Envoi à Audrey par e-mail</h1>
+   <p class="hint">Lien du relais Google qui envoie les fiches par e-mail à ${DEST} (se termine par « /exec »). Vide : l'envoi passe par le menu de partage du téléphone.</p>
+   <input class="t" id="envoiUrl" style="font-size:16px" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(ENVOI_URL)}">
+   <h1 style="margin-top:28px">Copie de sécurité</h1>
+   <p class="hint">Les fiches restent sur ce téléphone, même après l'envoi. Ce bouton en fait un fichier (fiches et photos), à garder ou à transmettre si le site ne répond pas.</p>
+   <div class="chips"><button class="chip" id="copie">Télécharger toutes les fiches (${fiches.length})</button></div>
+   ${JOURNEE?`<h1 style="margin-top:28px">Annonces déjà encodées</h1>
+   <p class="hint">Pendant l'encodage, l'app propose les annonces existantes qui ressemblent à la photo et aux mesures. Avant la journée, une seule fois et de préférence sur un ordinateur : préparez les photos du stock (quelques minutes). Il faut la clé de la caisse.</p>
+   <div class="chips"><button class="chip" id="prepEmp">Préparer la reconnaissance du stock</button></div><p class="hint" id="prepEtat">${EMP&&EMP.size?EMP.size+" annonces avec photo prêtes sur ce téléphone.":""}</p>`:""}
+   <h1 style="margin-top:28px">Amélioration des photos</h1>
+   <p class="hint">Après chaque photo, l'app corrige la lumière et les couleurs, recadre sur l'objet, adoucit le fond et donne des conseils. L'original reste disponible. Tout se fait sur le téléphone (modèle de 4,5 Mo téléchargé une fois).</p>
+   <div class="chips"><button class="chip ${PHOTO_OPTI?"sel":""}" id="optiOn">Activée</button><button class="chip ${PHOTO_OPTI?"":"sel"}" id="optiOff">Désactivée</button></div>
+   <label class="f">Fond légèrement flouté derrière l'objet</label>
+   <div class="chips"><button class="chip ${PHOTO_FOND?"sel":""}" id="fondOn">Oui</button><button class="chip ${PHOTO_FOND?"":"sel"}" id="fondOff">Non</button></div>
+   <h1 style="margin-top:28px">Reconnaissance photo</h1>
+   <p class="hint">L'app propose la catégorie et le nom d'après la photo (et remplit en arrière-plan matière et couleur pour le site). Elle télécharge une fois environ 35 Mo (de préférence en wifi), puis fonctionne sans internet.</p>
+   <div class="card"><p style="margin:0 0 10px;font-weight:700" id="recoEtat">${recoTxt()}</p>
+   <div class="chips" style="margin:0"><button class="chip ${recoOn?"sel":""}" id="recoOn">Activée</button><button class="chip ${recoOn?"":"sel"}" id="recoOff">Désactivée</button>
+   ${recoOn&&RECO.etat!=="pret"&&RECO.etat!=="charge"?`<button class="chip" id="recoGo">Télécharger maintenant</button>`:""}</div></div>`;
+  bar(`<button class="big ghost back" id="bk">Retour</button><button class="big" id="ok">Enregistrer</button>`);
+  $("#bk").onclick=()=>{screen="home";render()};
+  if($("#delier"))$("#delier").onclick=async()=>{SITE_CLE="";await putSet("siteCle","");toast("Délié de la caisse");render()};
+  if($("#prepEmp"))$("#prepEmp").onclick=async()=>{const cle=prompt("Clé de la caisse (la même que dans les Réglages de la caisse) :");if(!cle)return;const b=$("#prepEmp"),e=$("#prepEtat");b.disabled=true;
+   try{const r=await preparerEmpreintes(cle.trim(),t=>e.textContent="Préparation : "+t);e.textContent=`Terminé : ${r.n} annonces sur ${r.total} prêtes${r.ko?`, ${r.ko} photo${r.ko>1?"s":""} illisible${r.ko>1?"s":""}`:""}. Les téléphones les reçoivent d'eux-mêmes.`}
+   catch(x){e.textContent="Pas possible : "+(x&&x.message||x)}b.disabled=false};
+  $("#copie").onclick=()=>{if(!fiches.length){toast("Aucune fiche sur ce téléphone");return}download(exportFile(fiches));toast("Copie téléchargée")};
+  $("#optiOn").onclick=async()=>{await putSet("photoOpti",true);PHOTO_OPTI=true;render()};$("#optiOff").onclick=async()=>{await putSet("photoOpti",false);PHOTO_OPTI=false;render()};
+  $("#fondOn").onclick=async()=>{await putSet("photoFond",true);PHOTO_FOND=true;render()};$("#fondOff").onclick=async()=>{await putSet("photoFond",false);PHOTO_FOND=false;render()};
+  $("#recoOn").onclick=async()=>{await putSet("reco",true);recoOn=true;render()};
+  $("#recoOff").onclick=async()=>{await putSet("reco",false);recoOn=false;render()};
+  if($("#recoGo"))$("#recoGo").onclick=()=>{recoCharger();$("#recoGo").remove();recoMaj()};
+  $("#ok").onclick=async()=>{const l={...LAST};a.querySelectorAll("[data-last]").forEach(i=>l[i.dataset.last]=parseInt(i.value)||0);LAST=l;await putSet("last",l);ENVOI_URL=$("#envoiUrl").value.trim();await putSet("envoi",ENVOI_URL);
+   const j=$("#siteCle").value.trim();SITE_API=$("#siteApi").value.trim();await putSet("siteApi",SITE_API);if(j){SITE_CLE=j;await putSet("siteCle",j)}
+   if(j&&lieCaisse()){const e=await testerCle();if(e){toast(e);return}toast("Enregistré, la caisse répond")}else toast("Enregistré");screen="home";render()};
+ }
+ else if(screen==="wizs")wizSaid(a);
+ else wiz(a);
+ garderBrouillon();
+}
+function ecranBrouillon(a){
+ const c=brouillon.cur,ph=(c.slots||[]).find(Boolean)||c.photos[0],par=brouillon.qui==="said"?"Saïd":brouillon.qui==="audrey"?"Audrey":brouillon.nomAutre||"";
+ a.innerHTML=`<div class="top"><span class="brand">Comptoir des Matériaux</span></div><h1>Un matériau était en cours</h1>
+  <p class="hint">L'app s'est fermée pendant l'encodage${par?" de "+par:""}, le ${new Date(brouillon.quand).toLocaleString("fr-BE",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}. Rien n'est perdu.</p>
+  <div class="item" style="cursor:default"><div class="thumb">${ph?`<img src="${ph}" alt="">`:esc(c.cat||"?")}</div>
+  <div><div class="n">${esc(c.nom||c.titreActuel||"(pas encore de nom)")}</div><div class="d">${c.cat?esc(label(c.cat))+" · ":""}étape ${brouillon.step+1}</div></div></div>
+  <button class="big ghost" id="abandon" style="margin-top:18px">Abandonner cet encodage</button>`;
+ bar(`<button class="big vif" id="reprise">Reprendre</button>`);
+ $("#reprise").onclick=()=>{cur=c;step=brouillon.step;nomAutre=brouillon.nomAutre||nomAutre;screen=brouillon.screen;if(cur.type==="maj"){annId=cur.annonce;chargerAnnonces()}brouillon=null;render()};
+ $("#abandon").onclick=()=>{const b=$("#abandon");if(!b.dataset.c){b.dataset.c=1;b.textContent="Appuyez encore pour abandonner";return}oublierBrouillon();render()}}
+const nouvelleFiche=par=>({id:Date.now()+"-"+Math.random().toString(36).slice(2,7),cree:Date.now(),par,code:"",cat:"",nom:"",etat:"",L:"",l:"",h:"",qte:1,unite:"pièce",prix:"",note:"",photos:[],envoye:"",matiere:"",couleur:"",lieu:"",empl:POIDS_EMPL?"R":"",propose:{},qual:[],...(JOURNEE?{equipe:EQUIPE,etat:"Bon état",prov:"Inventaire"}:{})});
+const ligneFiche=f=>`<button class="item" data-open="${f.id}"><div class="thumb">${f.photos[0]?`<img src="${f.photos[0]}" alt="">`:esc(f.cat)}</div>
+   <div><div class="n">${esc(f.type==="maj"?(f.statut==="introuvable"?f.titreActuel:titrePropose(f)):f.nom)}</div>
+   <div class="d">${f.codeProv?"":`<span class="code">${esc(f.code)}</span> `}${esc(f.qte)} ${esc(f.unite)}${ordreTxt(f)?` · fiche <b>${ordreTxt(f)}</b>`:""}</div>
+   <span class="pill ${f.envoye?"ok":""}">${f.envoye?"envoyé le "+f.envoye:"à envoyer"}</span>${f.codeProv?` <span class="pill">référence à confirmer</span>`:f.aEtiqueter?` <span class="pill" style="background:#ffd800">à écrire sur l'objet : ${esc(f.code)}</span>`:""}${f.type==="maj"?` <span class="pill">${f.statut==="introuvable"?"introuvable":"annonce complétée"}</span>`:""}</div></button>`;
+// « Qui encode ? » à chaque ouverture (Jérôme, 27/11/2026) : Audrey, Saïd, Jérôme, les prénoms déjà utilisés sur ce
+// téléphone, ou un autre prénom. Le prénom suit chaque fiche jusqu'à la caisse. Un seul parcours pour tout le monde.
+const HABITUES=["Audrey","Saïd","Jérôme"];
+// Journée d'encodage : prénom et équipe obligatoires (repris de la dernière fois), puis l'encodage démarre d'office.
+async function ecranJournee(a){const dn=(await getSet("nom"))||"";if(!EQUIPE)EQUIPE=(await getSet("equipe"))||"";
+ a.innerHTML=`<div class="top"><span class="brand">Journée d'encodage</span>${nomAutre?`<button class="chip" id="bk">Retour</button>`:""}</div><h1>Votre prénom et votre équipe</h1>
+  <p class="hint">Ils accompagnent chaque fiche jusqu'à la caisse, où les étiquettes sont imprimées équipe par équipe.</p>
+  <label class="f" for="nm">Prénom</label><input class="t" id="nm" autocomplete="given-name" placeholder="Votre prénom" maxlength="40" value="${esc(nomAutre||dn)}">
+  <label class="f">Équipe</label><div class="chips gros">${EQUIPES.map(e=>`<button class="chip ${EQUIPE===e?"sel":""}" data-eq="${e}" style="min-width:64px">${e}</button>`).join("")}</div>
+  ${lieCaisse()?"":`<div class="warn" style="margin-top:12px">Ce téléphone n'est pas encore relié à la caisse : scannez le QR code de la fiche « relier son téléphone ».</div>`}
+  <p class="hint" style="text-align:center;font-size:14px;margin-top:28px">Version ${VERSION}</p>`;
+ bar(`<button class="big vif" id="go" disabled>Commencer</button>`);
+ const maj=()=>$("#go").disabled=!($("#nm").value.trim()&&EQUIPE);maj();$("#nm").oninput=maj;
+ a.querySelectorAll("[data-eq]").forEach(b=>b.onclick=()=>{EQUIPE=b.dataset.eq;a.querySelectorAll("[data-eq]").forEach(c=>c.classList.toggle("sel",c===b));maj()});
+ $("#go").onclick=async()=>{nomAutre=$("#nm").value.trim();await putSet("nom",nomAutre);await putSet("equipe",EQUIPE);chargerEmpreintes().catch(()=>{});chargerAnnonces();cur=nouvelleFiche(nomQui());step=0;screen="wizs";render()};
+ if($("#bk"))$("#bk").onclick=()=>{screen="home";render()}}
+// Journée : après « Enregistrer », la référence en très grand, puis le matériau suivant.
+function ecranReference(a){const f=fiches.find(x=>x.id===openId);if(!f){screen="home";return render()}
+ a.innerHTML=`<div class="top"><span class="brand">Bonjour ${esc(nomQui())} · équipe ${esc(EQUIPE)}</span><button class="chip" id="mes">Mes fiches</button></div>
+  ${f.codeProv?`<h1>Enregistré</h1><div class="warn" style="font-size:20px;margin-top:16px">Pas de réseau : la référence n'est pas encore confirmée. <b>N'écrivez rien sur l'objet.</b> Mettez-le de côté avec un papier « à étiqueter » : la référence s'affichera dans « Mes fiches » au retour du réseau.</div>`
+  :`<h1>Écrivez sur l'objet :</h1><div style="font-family:var(--display);font-weight:800;font-size:min(22vw,120px);line-height:1;letter-spacing:.02em;text-align:center;background:#1d2328;color:#fff;border-radius:18px;padding:28px 10px;margin:18px 0">${esc(f.code)}</div>
+   <p class="hint" style="text-align:center">${f.type==="maj"?"Annonce déjà existante : "+esc(f.titreActuel||f.nom)+". Rien n'est encodé deux fois.<br>":esc(f.nom)+". "}Craie, marqueur sur scotch de masquage, ou papier collé. L'étiquette imprimée viendra ensuite.</p>`}`;
+ bar(`<button class="big vif" id="suiv" style="min-height:76px;font-size:24px">Matériau suivant</button>`);
+ $("#suiv").onclick=()=>{cur=nouvelleFiche(nomQui());step=0;screen="wizs";render()};$("#mes").onclick=()=>{screen="home";render()}}
+async function ecranAutre(a){const deja=((await getSet("autres"))||[]).filter(n=>!HABITUES.includes(n));
+ a.innerHTML=`<div class="top"><span class="brand">Comptoir des Matériaux</span>${nomAutre?`<button class="chip" id="bk">Retour</button>`:""}</div><h1>Qui encode ?</h1>
+  <p class="hint">Touchez votre prénom.</p>
+  <div style="display:flex;flex-direction:column;gap:12px;margin-top:4px">${HABITUES.concat(deja).map(n=>`<button class="big ghost" data-nm="${esc(n)}" style="min-height:76px;font-size:26px">${esc(n)}</button>`).join("")}</div>
+  <label class="f" for="nm" style="margin-top:22px">Quelqu'un d'autre</label>
+  <input class="t" id="nm" autocomplete="given-name" placeholder="Votre prénom" maxlength="40">
+  <p class="hint" style="text-align:center;font-size:14px;margin-top:28px">Version ${VERSION}</p>`;
+ bar(`<button class="big vif" id="go" disabled>Commencer</button>`);
+ const go=async n=>{n=n.trim();if(!n)return;nomAutre=n;await putSet("nom",n);if(!HABITUES.includes(n))await putSet("autres",[n,...deja.filter(x=>x!==n)].slice(0,5));screen="home";render()};
+ $("#nm").oninput=e=>$("#go").disabled=!e.target.value.trim();$("#go").onclick=()=>go($("#nm").value);
+ if($("#bk"))$("#bk").onclick=()=>{screen="home";render()};a.querySelectorAll("[data-nm]").forEach(b=>b.onclick=()=>go(b.dataset.nm))}
+function accueilSaid(a){
+ const todo=fiches.filter(f=>!f.envoye), etiq=fiches.filter(f=>f.envoye&&f.aEtiqueter), done=fiches.filter(f=>f.envoye&&!f.aEtiqueter);
+ a.innerHTML=`<div class="top"><span class="brand">Bonjour ${esc(nomQui())}${JOURNEE&&EQUIPE?" · équipe "+EQUIPE:""}</span><span><button class="chip" id="qui">Changer</button> <button class="chip" id="set">Réglages</button></span></div>
+  <button class="big vif" id="new" style="min-height:130px;font-size:28px;margin-top:6px">Encoder un matériau</button>
+  <button class="big ghost" id="ann" style="margin-top:12px">Compléter une annonce existante</button>
+  ${lieCaisse()?"":`<div class="warn" style="margin-top:12px">Ce téléphone n'est pas encore relié à la caisse : demandez le lien ou le QR code de la journée, ou entrez la clé dans Réglages.</div>`}
+  ${etiq.length?`<p class="sec">À étiqueter (${etiq.length})</p><p class="hint" style="margin:4px 0 0">Références confirmées au retour du réseau : écrivez-les sur les objets mis de côté.</p><div class="list">${etiq.map(ligneFiche).join("")}</div>`:""}
+  <p class="sec">À envoyer au bureau (${todo.length})</p>${lieCaisse()&&todo.length?`<p class="hint" style="margin:4px 0 0">Elles partent toutes seules dès qu'il y a du réseau. Rien n'est perdu en attendant.</p>`:""}<div class="list">${todo.map(ligneFiche).join("")||'<p class="hint">Rien en attente.</p>'}</div>
+  ${done.length?`<p class="sec">Déjà envoyées (${done.length})</p><div class="list">${done.map(ligneFiche).join("")}</div>`:""}
+  <p class="hint" style="text-align:center;font-size:14px;margin-top:28px">Version ${VERSION}</p>`;
+ bar(todo.length?`<button class="big ghost" id="exp">${lieCaisse()?"Envoyer à la caisse":"Envoyer"} (${todo.length})</button>`:"");
+ $("#qui").onclick=()=>{screen="quiAutre";render()};
+ if($("#exp"))$("#exp").onclick=()=>{screen="export";render()};
+ $("#set").onclick=()=>{screen="reglages";render()};
+ $("#new").onclick=()=>{cur=nouvelleFiche(nomQui());step=0;screen="wizs";render()};
+ if($("#ann"))$("#ann").onclick=()=>{screen="annonces";render()};
+ a.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{openId=b.dataset.open;screen="detail";render()})}
+
+// ---------- Protocole photo ----------
+const ICO={ens:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 14V6h8M34 6h8v8M42 34v8h-8M14 42H6v-8"/><rect x="15" y="12" width="18" height="24" rx="2"/></svg>',
+ pres:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="20" cy="20" r="11"/><path d="M28 28l12 12M15 17h10M15 22h7"/></svg>',
+ plus:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="6" y="12" width="36" height="28" rx="4"/><path d="M24 19v14M17 26h14"/></svg>',
+ mes:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="5" y="16" width="38" height="14" rx="2"/><path d="M11 16v6M17 16v4M23 16v6M29 16v4M35 16v6"/></svg>'};
+const SLOTS=[{t:"1. Vue d'ensemble",d:"Tout l'objet dans la photo, de face, sur un fond dégagé (mur ou sol). Reculez d'un pas.",i:"ens",req:1},
+ {t:"2. De près",d:"La matière, la couleur, et les défauts s'il y en a.",i:"pres"}];
+// Infos sous une photo : conseils (jaune), ce que l'app a amélioré (vert), en cours.
+function photoInfo(i){const q=(cur.qual||[])[i],fa=(cur.fait||[])[i],ec=(cur.enCours||[])[i],o=(cur.orig||[])[i],am=(cur.amel||[])[i];
+ return (ec?`<div class="encours">Amélioration de la photo…</div>`:"")+(q?`<div class="warn">${q}</div>`:"")
+  +(!ec&&am&&o?(cur.slots[i]===am?(fa?`<div class="fait">${esc(fa)}</div>`:""):`<div class="encours">Photo d'origine gardée.</div>`):"")}
+const boutonOrig=i=>{const o=(cur.orig||[])[i],am=(cur.amel||[])[i];return o&&am?`<button data-orig="${i}">${cur.slots[i]===am?"Voir l'originale":"Voir l'améliorée"}</button>`:""};
+// 3e carte, commune aux deux parcours : autant de photos en plus qu'on veut (autre côté, étiquette, défaut).
+function cartePlus(n){const extra=cur.slots.slice(n);
+ return `<div class="slot"><div class="pic">${ICO.plus}</div><div><h3>${n+1}. Prendre d'autres photos</h3><p>Facultatif : un autre côté, l'étiquette, un défaut.</p>
+  <div class="act"><button data-shot="${cur.slots.length}">Prendre une photo</button><button data-gal="${cur.slots.length}">Galerie</button></div></div></div>
+  ${extra.length?`<div class="photos">${extra.map((p,j)=>`<div class="ph"><img src="${p}" alt="Photo ${j+n+1}" data-voir="${j+n}"><button class="x" data-rm="${j+n}" aria-label="Retirer">×</button></div>`).join("")}</div>`:""}`}
+const TIPS=`<details class="tips"><summary>Conseils pour une bonne photo</summary><ul><li>Devant le fond du mini labo ou un mur uni, sans rien autour.</li><li>Lumière du jour, pas de contre-jour (pas de fenêtre derrière l'objet).</li>
+ <li>Un seul objet dans la photo, rien qui dépasse devant.</li><li>Grand objet : téléphone à l'horizontale, reculez.</li><li>Essuyez l'objectif avec un chiffon.</li></ul></details>`;
+// Contrôle d'une photo : trop sombre, trop claire, floue (variance du laplacien sur une image grise de 320 px, seuils calés sur des photos test).
+function qualite(img){const k=320/Math.max(img.width,img.height),w=Math.max(3,Math.round(img.width*k)),h=Math.max(3,Math.round(img.height*k));
+ const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(img,0,0,w,h);
+ const d=x.getImageData(0,0,w,h).data,g=new Float32Array(w*h);let m=0;for(let i=0;i<w*h;i++){g[i]=.299*d[4*i]+.587*d[4*i+1]+.114*d[4*i+2];m+=g[i]}m/=w*h;
+ let s=0,s2=0,n=0;for(let y=1;y<h-1;y++)for(let x0=1;x0<w-1;x0++){const i=y*w+x0,v=g[i-1]+g[i+1]+g[i-w]+g[i+w]-4*g[i];s+=v;s2+=v*v;n++}
+ const net=s2/n-(s/n)**2;return m<55?"Trop sombre : allumez ou approchez-vous d'une fenêtre, puis reprenez la photo.":m>225?"Trop claire : évitez le soleil direct ou le flash, puis reprenez la photo.":net<60?"Floue : tenez le téléphone immobile, touchez l'objet à l'écran pour faire la mise au point, puis reprenez.":""}
+
+// ---------- Reconnaissance d'après la photo (sur le téléphone, sans internet une fois chargée) ----------
+// Modèle MobileCLIP S0 (Apple) : la photo est comparée à des descriptions précalculées (modeles/libelles.json).
+const RECO={etat:"",pct:0,ses:null,cls:null,err:""};
+let recoOn=true;
+async function recoCharger(){
+ if(RECO.etat==="pret"||RECO.etat==="charge")return RECO.wait;
+ RECO.etat="charge";RECO.pct=0;
+ return RECO.wait=(async()=>{try{
+  await PhotoOpti.ort();
+  ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=new URL("essai/vendor/",document.baseURI).href;
+  const lib=await (await fetch("essai/modeles/libelles.json")).json();
+  RECO.cls=lib.classes.map(c=>{const b=atob(c.e),v=new Float32Array(b.length);let n=0;for(let i=0;i<b.length;i++){const q=b.charCodeAt(i);v[i]=(q>127?q-256:q)*c.k;n+=v[i]*v[i]}n=Math.sqrt(n);for(let i=0;i<v.length;i++)v[i]/=n;return{...c,vec:v}});
+  const r=await fetch("essai/modeles/mobileclip_s0.onnx"),tot=+r.headers.get("content-length")||23e6,rd=r.body.getReader(),parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;const p=Math.min(99,Math.round(got/tot*100));if(p!==RECO.pct){RECO.pct=p;recoMaj()}}
+  const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length}
+  RECO.ses=await ort.InferenceSession.create(buf,{executionProviders:["wasm"]});RECO.etat="pret";recoMaj();
+ }catch(e){RECO.etat="erreur";RECO.err=String(e&&e.message||e);recoMaj()}})()}
+// Met à jour l'écran ouvert quand le chargement ou l'analyse avancent.
+const recoTxt=()=>RECO.etat==="pret"?"Prête":RECO.etat==="charge"?"Téléchargement : "+RECO.pct+" %":RECO.etat==="erreur"?"Problème : "+esc(RECO.err):"Pas encore chargée sur ce téléphone";
+function recoMaj(){if(screen==="doublon"&&!dvSel){render();return}if(screen==="reglages"){const e=$("#recoEtat");if(e)e.innerHTML=recoTxt();return}if((screen==="wiz"&&step<=1)||(screen==="wizs"&&(step===0||step===2))){const w=$("#recoWait");if(RECO.etat==="charge"){if(w)w.querySelector("progress").value=RECO.pct;return}render()}}
+async function vecteur(src){const img=await chargerImg(src),c=document.createElement("canvas");c.width=c.height=256;
+ const k=256/Math.min(img.width,img.height),w=img.width*k,h=img.height*k,x=c.getContext("2d",{willReadFrequently:true});
+ x.imageSmoothingQuality="high";x.drawImage(img,(256-w)/2,(256-h)/2,w,h);const d=x.getImageData(0,0,256,256).data,t=new Float32Array(3*256*256);
+ for(let i=0;i<256*256;i++){t[i]=d[4*i]/255;t[65536+i]=d[4*i+1]/255;t[131072+i]=d[4*i+2]/255}
+ const out=await RECO.ses.run({pixel_values:new ort.Tensor("float32",t,[1,3,256,256])}),v=out.image_embeds.data;let n=0;for(const a of v)n+=a*a;n=Math.sqrt(n);return Array.from(v,a=>a/n)}
+// Probabilités (softmax, échelle 100 comme CLIP) de chaque description d'un groupe : nom, matière ou couleur.
+function probas(v,g){const L=RECO.cls.filter(c=>c.g===g),s=L.map(c=>{let d=0;for(let i=0;i<v.length;i++)d+=v[i]*c.vec[i];return 100*d}),m=Math.max(...s),e=s.map(x=>Math.exp(x-m)),t=e.reduce((a,b)=>a+b,0);
+ return L.map((c,i)=>({v:c.v,c:c.c,p:e[i]/t}))}
+async function analyser(f){
+ if(!f.slots[0]||!recoOn)return;
+ const cle=f.slots[0].length+":"+(f.slots[1]||"").length;if(f.reco&&f.reco.cle===cle)return;
+ recoCharger();await RECO.wait;if(RECO.etat!=="pret")return;
+ try{const v0=await vecteur(f.slots[0]),v1=f.slots[1]?await vecteur(f.slots[1]):null,vm=v1?v0.map((a,i)=>(a+v1[i])/2):v0;
+  const noms=probas(v0,"nom"),cats={};noms.forEach(o=>cats[o.c]=(cats[o.c]||0)+o.p);
+  const map=a=>Object.fromEntries(a.map(o=>[o.v,o.p]));
+  f.reco={cle,v0,v1,cats:Object.entries(cats).sort((a,b)=>b[1]-a[1]),noms:Object.fromEntries(noms.map(o=>[o.c+"|"+o.v,o.p])),mat:map(probas(vm,"matiere")),coul:map(probas(vm,"couleur"))};
+  if(!f.cat&&f.reco.cats[0][1]>=.5){f.cat=f.reco.cats[0][0];f.propose.cat=1}
+ }catch(e){RECO.err=String(e&&e.message||e)}
+ if(f===cur)recoMaj()}
+function proposerNom(){if(cur.nom||!cur.reco||!cur.cat)return;let best="",p=0;
+ for(const k in cur.reco.noms){const [c,v]=k.split("|");if(c===cur.cat&&cur.reco.noms[k]>p){p=cur.reco.noms[k];best=v}}
+ if(best){cur.nom=best;cur.propose.nom=1}}
+function proposerDetails(){const r=cur.reco,P=cur.propose;if(cur.type==="maj"&&cur.matiere&&cur.couleur&&cur.lieu)return;
+ if(!cur.matiere||(P.matiere&&cur.type!=="maj")){const c=MAT_NOM[cur.nom];let v="";
+  if(c&&c.length===1)v=c[0];else if(c)v=r?c.slice().sort((a,b)=>(r.mat[b]||0)-(r.mat[a]||0))[0]:c[0];
+  else if(r){const [m,p]=Object.entries(r.mat).sort((a,b)=>b[1]-a[1])[0];if(p>=.6)v=m}
+  cur.matiere=v;P.matiere=v?1:0}
+ if(r&&(!cur.couleur||(P.couleur&&cur.type!=="maj"))){const [c,p]=Object.entries(r.coul).sort((a,b)=>b[1]-a[1])[0];cur.couleur=p>=.45?c:"";P.couleur=cur.couleur?1:0}
+ if(!cur.lieu||(P.lieu&&cur.type!=="maj")){cur.lieu=lieuNom(cur.cat,cur.nom);P.lieu=cur.lieu?1:0}}
+const ia=k=>cur.propose[k]?`<span class="ia">${cur.type==="maj"?"à vérifier":"proposé"}</span>`:"";
+
+// ---------- Compléter les annonces existantes ----------
+// annonces.json : préparé à distance à partir de l'export Impulsion et du catalogue public (lecture seule).
+// Pour chaque champ : « sûr » (écrit dans l'annonce) ou « à vérifier » (déduit du titre ou de la photo).
+let ANN=null, annCat="", annQ="", annMax=40, annId=null;
+async function chargerAnnonces(){if(ANN)return;try{ANN=await (await fetch("essai/annonces.json")).json()}catch(e){ANN=[]}}
+const annFiche=a=>fiches.find(f=>f.annonce===a.id);
+const IMG_SITE="https://www.la-pile.be";
+function ecranAnnonces(a){
+ if(!ANN){a.innerHTML='<p class="hint">Chargement des annonces…</p>';bar('');chargerAnnonces().then(render);return}
+ const cats=[...new Set(ANN.map(x=>x.cat))].sort((x,y)=>label(x).localeCompare(label(y)));
+ const q=annQ.trim().toLowerCase().replace(/\s+/g,"");
+ const list=ANN.filter(x=>(!annCat||x.cat===annCat)&&(!q||(x.code+x.titre).toLowerCase().replace(/\s+/g,"").includes(q)));
+ const reste=list.filter(x=>!annFiche(x)),faites=list.length-reste.length;
+ const row=x=>{const f=annFiche(x);return `<button class="item" data-ann="${esc(x.id)}"><div class="thumb">${x.photos[0]?`<img src="${IMG_SITE+x.photos[0]}" alt="" loading="lazy">`:esc(x.cat)}</div>
+  <div><div class="n">${esc(x.titre||"(sans titre)")}</div><div class="d"><span class="code">${esc(x.code||"sans réf.")}</span> stock ${esc(x.stock||"?")}</div>
+  ${f?`<span class="pill ok">${f.statut==="introuvable"?"introuvable":"fait"}</span>`:x.todo.map(t=>`<span class="pill">${esc(t)}</span>`).join(" ")}</div></button>`};
+ a.innerHTML=`<div class="top"><span class="brand">Annonces existantes</span><button class="chip" id="home">Accueil</button></div>
+  <h1>Compléter les annonces</h1><p class="hint">Choisissez une catégorie, faites le tour du rayon, et touchez l'article que vous avez devant vous.</p>
+  <input class="t" id="annQ" placeholder="Chercher une référence ou un mot" value="${esc(annQ)}">
+  <div class="chips"><button class="chip ${annCat?"":"sel"}" data-acat="">Toutes</button>${cats.map(c=>`<button class="chip ${annCat===c?"sel":""}" data-acat="${c}">${esc(label(c))}</button>`).join("")}</div>
+  <p class="sec">À faire (${reste.length}) · faites (${faites})</p>
+  <div class="list">${reste.slice(0,annMax).map(row).join("")||'<p class="hint">Tout est fait ici.</p>'}</div>
+  ${reste.length>annMax?`<button class="big ghost" id="plus" style="margin-top:10px">Afficher plus</button>`:""}`;
+ bar(`<button class="big" id="bk">Retour à l'accueil</button>`);
+ $("#bk").onclick=$("#home").onclick=()=>{screen="home";render()};
+ $("#annQ").oninput=e=>{annQ=e.target.value;annMax=40;const pos=e.target.selectionStart;render();const i=$("#annQ");i.focus();i.setSelectionRange(pos,pos)};
+ a.querySelectorAll("[data-acat]").forEach(b=>b.onclick=()=>{annCat=b.dataset.acat;annMax=40;render()});
+ if($("#plus"))$("#plus").onclick=()=>{annMax+=40;render();};
+ a.querySelectorAll("[data-ann]").forEach(b=>b.onclick=()=>{annId=b.dataset.ann;screen="annonce";render()});
+}
+function ecranAnnonce(a){
+ const x=ANN.find(y=>y.id===annId),champ=(k,t,v)=>v?`<dt>${t}</dt><dd>${esc(v)} ${x.sur.includes(k)?'<span class="ia" style="background:var(--ok-bg)">sûr</span>':'<span class="ia" style="background:var(--warn-bg);color:var(--ink)">à vérifier</span>'}</dd>`:"";
+ const dims=[x.L,x.l,x.h].some(Boolean)?[x.L||"?",x.l||"?",x.h||"?"].join(" × ")+" cm":"";
+ a.innerHTML=`<div class="top"><span class="brand">Annonce existante</span><span class="code">${esc(x.code||"sans réf.")}</span></div>
+  <h1>${esc(x.titre||"(sans titre)")}</h1>
+  ${x.photos.length?`<div class="photos" style="margin-top:14px">${x.photos.slice(0,3).map(p=>`<div class="ph"><img src="${IMG_SITE+p}" alt=""></div>`).join("")}</div>`:'<p class="hint">Pas de photo sur le site.</p>'}
+  ${x.desc?`<p class="hint">${esc(x.desc)}</p>`:""}
+  <div class="card recap"><dl><dt>Stock annoncé</dt><dd>${esc(x.stock||"?")}</dd>${champ("cat","Catégorie",label(x.cat))}${champ("nom","Nom",x.nom)}${champ("dims","Mesures",dims)}
+  ${champ("matiere","Matière",x.matiere)}${champ("couleur","Couleur",x.couleur)}${champ("lieu","Usage",x.lieu)}${champ("etat","État",x.etat)}</dl></div>
+  ${x.note?`<div class="warn">${esc(x.note)}</div>`:""}
+  <p class="hint" style="margin-top:14px">L'article est devant vous ? Vérifiez que la référence <b>${esc(x.code||"(à créer)")}</b> est écrite dessus, puis complétez.</p>
+  <button class="big ghost" id="introuvable">Introuvable ou déjà vendu</button>`;
+ bar(`<button class="big ghost back" id="bk">Retour</button><button class="big" id="go">Je l'ai trouvé</button>`);
+ $("#bk").onclick=()=>{screen="annonces";render()};
+ const base=()=>({id:Date.now()+"-"+Math.random().toString(36).slice(2,7),cree:Date.now(),par:nomQui(),...(JOURNEE?{equipe:EQUIPE}:{}),type:"maj",annonce:x.id,titreActuel:x.titre,envoye:"",photos:[],qual:[],propose:{}});
+ $("#introuvable").onclick=async()=>{const b=$("#introuvable");if(!b.dataset.c){b.dataset.c=1;b.textContent="Appuyez encore pour confirmer";return}
+  await dbPut({...base(),statut:"introuvable",code:x.code||"",cat:x.cat,nom:x.nom,qte:0,unite:x.unite||"pièce"});await load();toast("Noté comme introuvable");screen="annonces";render()};
+ $("#go").onclick=()=>{const P={};["cat","nom","matiere","couleur","lieu","etat"].forEach(k=>{if(x[k]&&!x.sur.includes(k))P[k]=1});
+  cur={...base(),statut:"trouvee",titreBase:x.titre,code:x.code||"",codeNouveau:!x.code,cat:x.cat,nom:x.nom||"",etat:x.etat||"",L:x.L||"",l:x.l||"",h:x.h||"",qte:parseInt(x.stock)>0?parseInt(x.stock):1,
+   unite:x.unite||"pièce",prix:"",note:"",matiere:x.matiere||"",couleur:x.couleur||"",lieu:x.lieu||"",propose:P};
+  step=0;screen="wiz";render()};
+}
+
+// ---------- Journée : reconnaître les annonces déjà encodées (Jérôme, 27/11/2026) ----------
+// Beaucoup d'articles ont déjà leur annonce (référence, prix, photos) sans que la référence soit écrite dessus.
+// Après les photos et les mesures, l'app propose les annonces existantes les plus proches : ressemblance de la photo
+// (empreintes MobileCLIP des photos du site, calculées une fois et servies par le site), écart des mesures, catégorie
+// reconnue. Plan B sur le même écran : recherche par mots, référence ou mesures (aussi les annonces sans photo).
+let EMP=null,EMP_ESSAI=0,dvQ="",dvSel="";
+function encVec(v){let m=0;for(const a of v)m=Math.max(m,Math.abs(a));let t="";for(const a of v){const q=Math.round(a/(m||1)*127);t+=String.fromCharCode(q<0?q+256:q)}return btoa(t)}
+function decVec(b){const t=atob(b),v=new Float32Array(t.length);let n=0;for(let i=0;i<t.length;i++){const q=t.charCodeAt(i);v[i]=q>127?q-256:q;n+=v[i]*v[i]}n=Math.sqrt(n)||1;for(let i=0;i<v.length;i++)v[i]/=n;return v}
+async function chargerEmpreintes(){if(EMP&&EMP.size)return EMP;
+ let j=null;try{j=await getSet("empreintes")}catch(e){}
+ if(lieCaisse()&&navigator.onLine&&Date.now()-EMP_ESSAI>60000){EMP_ESSAI=Date.now();
+  try{const r=await Promise.race([appelSite("e_empreintes",{}),new Promise((_,ko)=>setTimeout(()=>ko(new Error("lent")),20000))]);
+   if(r.ok){const k=await r.json();if(k.items&&k.items.length&&(!j||!j.maj||k.maj!==j.maj)){j=k;putSet("empreintes",k).catch(()=>{})}}}catch(e){}}
+ const m=new Map();if(j&&j.items)for(const it of j.items)m.set(it.r,it.p.map(decVec));EMP=m;return m}
+const nbr=v=>parseFloat(String(v??"").replace(",","."))||0;
+const dimsTri=f=>[f.L,f.l,f.h].map(nbr).filter(x=>x>0).sort((a,b)=>b-a);
+function ecartDims(a,b){const A=dimsTri(a),B=dimsTri(b);if(!A.length||!B.length)return null;const n=Math.min(A.length,B.length);let s=0;
+ for(let i=0;i<n;i++)s+=Math.abs(A[i]-B[i])/Math.max(A[i],B[i]);return s/n}
+// Score de 0 à 1 : photo (si l'annonce en a), mesures (à 12 % près en moyenne : très proche), catégorie reconnue.
+function candidats(f){const V=[f.reco&&f.reco.v0,f.reco&&f.reco.v1].filter(Boolean),cp=f.reco?Object.fromEntries(f.reco.cats):{};
+ return ANN.filter(x=>!annFiche(x)).map(x=>{let ph=null;const E=EMP&&EMP.get(x.id);
+  if(E&&V.length){ph=-1;for(const e of E)for(const v of V){let d=0;for(let i=0;i<e.length;i++)d+=v[i]*e[i];if(d>ph)ph=d}}
+  const dd=f.sansDim?null:ecartDims(f,x),sd=dd==null?.4:Math.exp(-dd/.12),sc=cp[x.cat]||0,sp=ph==null?null:Math.max(0,Math.min(1,(ph-.5)/.4));
+  return {x,ph,dd,score:sp==null?.6*sd+.25*sc:.55*sp+.3*sd+.15*sc}}).sort((a,b)=>b.score-a.score)}
+function chercherAnnonces(q){const mots=q.toLowerCase().split(/[\s,×x*]+/).filter(Boolean);
+ return ANN.filter(x=>!annFiche(x)).filter(x=>{const t=(x.code+" "+x.titre+" "+x.nom+" "+label(x.cat)+" "+[x.L,x.l,x.h].join(" ")).toLowerCase();
+  return mots.every(m=>t.includes(m)||(/^\d/.test(m)&&dimsTri(x).some(d=>Math.abs(d-nbr(m))<=Math.max(1,nbr(m)*.05))))}).slice(0,30).map(x=>({x}))}
+const dimsAnn=x=>[x.L,x.l,x.h].some(Boolean)?[x.L||"?",x.l||"?",x.h||"?"].join(" × ")+" cm":"mesures inconnues";
+function ecranDoublon(a){
+ if(!ANN){a.innerHTML='<p class="hint">Chargement des annonces…</p>';bar('');chargerAnnonces().then(render);return}
+ if(!EMP){a.innerHTML='<p class="hint">Chargement des photos du stock…</p>';bar('');chargerEmpreintes().then(render);return}
+ const choisir=x=>{const k=cur,n=Math.max(1,parseInt(k.qte)||1),autre=x.unite&&x.unite!=="pièce";
+  cur={id:k.id,cree:k.cree,par:k.par,equipe:k.equipe,slots:k.slots,orig:k.orig,amel:k.amel,qual:k.qual,fait:k.fait,enCours:k.enCours,reco:k.reco,
+   type:"maj",annonce:x.id,titreActuel:x.titre,statut:"trouvee",titreBase:x.titre,code:x.code||"",codeNouveau:!x.code,cat:x.cat,nom:x.nom||x.titre||"",
+   etat:x.etat||"Bon état",prov:"Inventaire",L:k.sansDim?x.L||"":k.L,l:k.sansDim?x.l||"":k.l,h:k.sansDim?x.h||"":k.h,sansDim:k.sansDim,qte:n,unite:"pièce",
+   note:autre?`Compté en pièces à la journée d'encodage (annonce en ${x.unite}).`:"",prix:"",matiere:x.matiere||"",couleur:x.couleur||"",lieu:x.lieu||"",propose:{},envoye:"",photos:[],dejaVu:x.id};
+  dvSel="";dvQ="";step=S_STEPS.length-1;screen="wizs";render()};
+ if(dvSel){const x=ANN.find(y=>y.id===dvSel);if(!x){dvSel="";return render()}
+  a.innerHTML=`<div class="top"><span class="brand">Déjà encodé ?</span><span class="code">${esc(x.code||"sans réf.")}</span></div>
+   <h1>${esc(x.titre||x.nom||"(sans titre)")}</h1>
+   <div class="photos" style="margin-top:12px"><div class="ph"><img src="${cur.slots[0]}" alt="Votre photo"></div>${x.photos.slice(0,2).map(p=>`<div class="ph"><img src="${IMG_SITE+p}" alt="Photo de l'annonce"></div>`).join("")}</div>
+   <p class="hint">À gauche votre photo, à droite celle de l'annonce.</p>
+   <div class="card recap"><dl><dt>Mesures de l'annonce</dt><dd>${esc(dimsAnn(x))}</dd><dt>Vos mesures</dt><dd>${cur.sansDim?"non pertinentes":esc(dimTxt(cur)||"?")}</dd><dt>Stock annoncé</dt><dd>${esc(x.stock||"?")} ${esc(x.unite||"")}</dd></dl></div>
+   <p class="hint">C'est le même article ? Aucune nouvelle fiche ne sera créée : l'annonce existante est confirmée avec vos photos et vos pièces comptées.</p>`;
+  bar(`<button class="big ghost back" id="non">Non</button><button class="big vif" id="oui">Oui, c'est celle-ci</button>`);
+  $("#non").onclick=()=>{dvSel="";render()};$("#oui").onclick=()=>choisir(x);return}
+ const att=!cur.reco&&RECO.etat!=="erreur"&&recoOn;if(att)analyser(cur);
+ const q=dvQ.trim(),L=q?chercherAnnonces(q):candidats(cur).slice(0,5),sansEmp=!EMP.size;
+ const row=({x,ph,dd})=>`<button class="item" data-dv="${esc(x.id)}"><div class="thumb">${x.photos[0]?`<img src="${IMG_SITE+x.photos[0]}" alt="" loading="lazy">`:esc(x.cat)}</div>
+  <div><div class="n">${esc(x.titre||x.nom||"(sans titre)")}</div><div class="d"><span class="code">${esc(x.code||"sans réf.")}</span> ${esc(dimsAnn(x))}</div>
+  ${ph!=null&&ph>.85?`<span class="pill ok">photo très proche</span> `:""}${dd!=null&&dd<.05?`<span class="pill ok">mêmes mesures</span>`:""}${!x.photos.length?`<span class="pill">pas de photo sur le site</span>`:""}</div></button>`;
+ a.innerHTML=`<div class="top"><span class="brand">Déjà encodé ?</span><button class="chip" id="cancel">Annuler</button></div>
+  <h1>Cet article a peut-être déjà une annonce</h1>
+  <p class="hint">${q?"Résultats de la recherche.":att?"Comparaison avec les photos du stock…":"Les annonces existantes les plus proches de votre photo et de vos mesures."} Touchez-en une pour comparer.</p>
+  ${sansEmp&&!q?`<div class="warn">Les photos du stock ne sont pas encore prêtes : seules les mesures et la catégorie servent à comparer. Cherchez aussi par mots.</div>`:""}
+  <input class="t" id="dvQ" type="search" placeholder="Chercher : évier blanc, PO12, 69 56…" value="${esc(dvQ)}" style="margin:6px 0 10px">
+  <div class="list">${L.length?L.map(row).join(""):`<p class="hint">Aucune annonce ne correspond.</p>`}</div>`;
+ bar(`<button class="big ghost back" id="bk">Retour</button><button class="big vif" id="nouveau">Aucune : c'est nouveau</button>`);
+ $("#cancel").onclick=()=>{dvQ="";screen="home";oublierBrouillon();render()};
+ $("#bk").onclick=()=>{dvQ="";screen="wizs";step=1;render()};
+ $("#nouveau").onclick=()=>{dvQ="";cur.dejaVu="non";screen="wizs";step=2;render()};
+ const i=$("#dvQ");let t=0;i.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{dvQ=i.value;render();const j=$("#dvQ");j.focus();j.setSelectionRange(j.value.length,j.value.length)},350)};
+ a.querySelectorAll("[data-dv]").forEach(b=>b.onclick=()=>{dvSel=b.dataset.dv;render();scrollTo(0,0)})}
+// Préparation, une fois avant la journée (sur un ordinateur, avec la clé de la caisse) : empreinte de chaque photo
+// des annonces existantes, déposée sur le site. Les téléphones la reçoivent ensuite d'eux-mêmes.
+async function preparerEmpreintes(cle,maj){await chargerAnnonces();recoCharger();await RECO.wait;if(RECO.etat!=="pret")throw new Error("la reconnaissance photo ne se charge pas");
+ const L=ANN.filter(x=>x.photos.length),items=[];let n=0,ko=0;
+ const site=(a,get,corps)=>{const u=new URL(apiSite());u.searchParams.set("a",a);Object.entries(get).forEach(([k,v])=>u.searchParams.set(k,v));return fetch(u,{method:"POST",cache:"no-store",headers:{"X-Cle-Caisse":cle},body:corps??""})};
+ const t=await site("e_test",{});if(t.status===403)throw new Error("clé refusée");
+ for(const x of L){const p=[];for(const u of x.photos.slice(0,3)){try{const r=await site("e_vignette",{u});if(!r.ok)throw 0;const url=URL.createObjectURL(await r.blob());
+   try{p.push(encVec(await vecteur(url)))}finally{URL.revokeObjectURL(url)}}catch(e){ko++}}
+  if(p.length)items.push({r:x.id,p});maj(`${++n} / ${L.length} annonces (${ko} photo${ko>1?"s":""} manquante${ko>1?"s":""})`)}
+ if(!items.length)throw new Error("aucune photo n'a pu être lue depuis la-pile.be");
+ const corps=JSON.stringify({modele:"mobileclip_s0",maj:new Date().toISOString(),items}),r=await site("e_empreintes",{},corps);
+ if(!r.ok)throw new Error(r.status===403?"clé refusée":"le site refuse l'envoi ("+r.status+")");
+ await putSet("empreintes",JSON.parse(corps));EMP=null;return {n:items.length,ko,total:L.length}}
+
+// ---------- Assistant ----------
+const STEPS=["Photos","Catégorie","Quoi ?","Mesures","Vérifier"];
+function wiz(a){
+ if(!cur.slots){cur.slots=[0,1].map(i=>cur.photos[i]||null).concat(cur.photos.slice(2));cur.propose=cur.propose||{};cur.qual=cur.qual||[]}
+ const last=STEPS.length-1;
+ const head=`<div class="top"><span class="brand">Étape ${step+1} sur ${STEPS.length}</span><button class="chip" id="cancel">Annuler</button></div>
+  <div class="steps">${STEPS.map((_,i)=>`<i class="${i<=step?"on":""}"></i>`).join("")}</div>`;
+ let body="",ok=true;
+ if(step===0){
+  const card=(s,i)=>{const p=cur.slots[i];return `<div class="slot ${s.req&&!p?"req":""}"><div class="pic">${p?`<img src="${p}" alt="${esc(s.t)}">`:ICO[s.i]}</div>
+   <div><h3>${s.t}</h3><p>${s.d}</p>${photoInfo(i)}
+   <div class="act">${p?`<button data-edit="${i}">Retoucher</button><button data-shot="${i}">Reprendre</button><button data-gal="${i}">Galerie</button>${boutonOrig(i)}<button data-rm="${i}">Retirer</button>`:`<button class="go" data-shot="${i}">Prendre la photo</button><button data-gal="${i}">Galerie</button>`}</div></div></div>`};
+  body=`<h2>Deux photos, toujours les mêmes</h2><p class="hint" style="margin-bottom:6px">La première suffit pour continuer. L'app propose ensuite la catégorie et le nom.</p>${TIPS}
+   ${SLOTS.map(card).join("")}${cartePlus(2)}`;
+  ok=!!cur.slots[0];
+ } else if(step===1){
+  const r=cur.reco,tile=c=>`<button class="tile ${cur.cat===c?"sel":""}" data-cat="${c}"><b>${c}</b><span>${esc(label(c))}</span></button>`;
+  let wait="";
+  if(!r&&RECO.etat==="charge")wait=`<div class="wait" id="recoWait">Préparation de la reconnaissance (une seule fois)… <progress max="100" value="${RECO.pct}"></progress></div>`;
+  else if(!r&&RECO.etat==="pret")wait=`<div class="wait">Analyse de la photo…</div>`;
+  const top=r?r.cats.filter(x=>x[1]>=.08).slice(0,3).map(x=>x[0]):[];
+  const doute=r&&r.cats[0][1]<.25;
+  body=`<h2>C'est quoi comme matériau ?</h2><p class="hint">Touchez la bonne case.</p>${wait}
+   ${top.length?`<p class="sub">D'après la photo</p><div class="tiles">${top.map(tile).join("")}</div>
+   ${doute?`<div class="warn">La photo n'est pas claire pour l'app. Vérifiez que la photo 1 montre l'objet en entier, seul, de face.</div>`:""}
+   <p class="sub">Toutes les catégories</p>`:""}
+   <div class="tiles">${CATS.filter(([c])=>!top.includes(c)).map(([c])=>tile(c)).join("")}</div>`;
+  ok=!!cur.cat;
+ } else if(step===2){
+  proposerNom();
+  body=`<h2>${esc(label(cur.cat))} : lequel ?</h2><p class="hint">Touchez un nom ou écrivez-le (le micro du clavier marche aussi).</p>
+   <div class="chips">${(SUGG[cur.cat]||[]).map(s=>`<button class="chip ${cur.nom===s?"sel":""}" data-nom="${esc(s)}">${esc(s)}</button>`).join("")}</div>
+   <label class="f" for="nom">Nom ${ia("nom")}</label><input class="t" id="nom" value="${esc(cur.nom)}" placeholder="ex. Lavabo blanc">
+   <label class="f">État</label><div class="chips">${ETATS.map(s=>`<button class="chip ${cur.etat===s?"sel":""}" data-etat="${s}">${s}</button>`).join("")}</div>
+   <label class="f">Provenance</label><div class="chips">${PROVENANCES.map(s=>`<button class="chip ${cur.prov===s?"sel":""}" data-prov="${s}">${s}</button>`).join("")}</div>`;
+  ok=!!cur.nom.trim();
+ } else if(step===3){
+  body=mesuresHtml()+(POIDS_EMPL?poidsHtml()+emplHtml():"");ok=mesuresOk(cur);
+ } else {
+  attribuerCode(cur);proposerDetails();
+  const nPh=cur.slots.filter(Boolean).length;
+  body=`<h2>Tout est juste ?</h2><p class="hint">Touchez « Retour » pour corriger.</p>
+   <div class="card recap"><dl><dt>Référence</dt><dd><span class="code" data-code>${cur.codeProv?"à confirmer":esc(cur.code)}</span></dd><dt>Nom</dt><dd>${esc(cur.nom)}</dd>
+   <dt>Catégorie</dt><dd>${esc(label(cur.cat))}</dd><dt>État</dt><dd>${esc(cur.etat||"-")}</dd><dt>Provenance</dt><dd>${esc(cur.prov||"-")}</dd>
+   <dt>Mesures</dt><dd>${dimTxt(cur)||"-"}</dd>${POIDS_EMPL?`<dt>Poids</dt><dd>${cur.poids?esc(cur.poids)+" kg"+(cur.poidsEst?" (estimé)":""):"-"}</dd>`:""}${transport(cur)?`<dt>Transport</dt><dd>${transport(cur)}</dd>`:""}
+   <dt>Stock</dt><dd>${pieces(cur)}${totaux(cur)?` <small style="font-weight:400">(${totaux(cur)})</small>`:""}</dd>${POIDS_EMPL?`<dt>Rangé en</dt><dd>${esc(cur.empl==="R"?"R (pas encore rangé)":cur.empl||"-")}</dd>`:""}<dt>Photos</dt><dd>${nPh}</dd></dl></div>
+   ${cur.type==="maj"?`<p class="hint" style="margin-top:12px">Titre proposé pour le site : <b>${esc(titrePropose(cur))}</b></p>`:""}
+   <div class="hint" style="margin-top:12px">${blocCode((cur.type==="maj"&&!cur.codeNouveau?"Vérifiez que ":"Écrivez "),(cur.type==="maj"&&!cur.codeNouveau?" est bien écrit":"")+" sur le matériau (craie, scotch ou étiquette).")}</div>
+   <label class="f" for="note">Remarque (facultatif)</label><input class="t" id="note" value="${esc(cur.note)}" placeholder="marque, défaut…">`;
+ }
+ a.innerHTML=head+body;
+ bar((step>0?`<button class="big ghost back" id="prev">Retour</button>`:"")+`<button class="big" id="next" ${ok?"":"disabled"}>${step===last?"Enregistrer":"Suivant"}</button>`);
+ $("#cancel").onclick=()=>{screen=cur.type==="maj"?"annonce":"home";oublierBrouillon();render()};
+ if($("#prev"))$("#prev").onclick=()=>{step--;render()};
+ $("#next").onclick=async()=>{trierDims(cur);if(step<last){step++;render()}else{if(resEnCours){$("#next").disabled=true;await resEnCours}cur.qte=Math.max(1,parseInt(cur.qte)||1);if(cur.type!=="maj")cur.unite="pièce";
+  cur.photos=cur.slots.filter(Boolean);const f=sansBrouillonPhotos(cur);await dbPut(f);oublierBrouillon();await load();toast(f.codeProv?"Matériau enregistré (référence à confirmer)":"Matériau enregistré : "+f.code);setTimeout(envoiAuto,300);screen=cur.type==="maj"?"annonces":"home";render()}};
+ const bind=k=>{const el=$("#"+k);if(el)el.oninput=()=>{cur[k]=el.value;if("Llhqte".includes(k)&&$("#next"))$("#next").disabled=!mesuresOk(cur);if(k==="nom"){delete cur.propose.nom;$("#next").disabled=!el.value.trim();a.querySelectorAll("[data-nom]").forEach(c=>c.classList.toggle("sel",c.dataset.nom===el.value))}}};
+ ["nom","L","l","h","qte","note","prix"].forEach(bind);
+ ["L","l","h"].forEach(k=>{const el=$("#"+k);if(el)el.addEventListener("input",majPoids)});
+ if($("#poids")){$("#poids").oninput=e=>{cur.poids=e.target.value;cur.poidsEst=false;$("#poidsInfo").textContent=cur.poids?"Poids pesé.":poidsInfo(poidsEstime())};
+  $("#poidsEst").onclick=()=>{const e=poidsEstime();if(e){cur.poids=String(e.kg).replace(".",",");cur.poidsEst=true;render()}}}
+ photoClics(a);
+ a.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{if(cur.cat!==b.dataset.cat){cur.cat=b.dataset.cat;cur.nom="";cur.code="";delete cur.propose.nom}delete cur.propose.cat;step++;render()});
+ a.querySelectorAll("[data-nom]").forEach(b=>b.onclick=()=>{cur.nom=b.dataset.nom;delete cur.propose.nom;render()});
+ a.querySelectorAll("[data-etat]").forEach(b=>b.onclick=()=>{cur.etat=cur.etat===b.dataset.etat?"":b.dataset.etat;render()});
+ a.querySelectorAll("[data-prov]").forEach(b=>b.onclick=()=>{cur.prov=cur.prov===b.dataset.prov?"":b.dataset.prov;render()});
+ a.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{const k=b.dataset.k;cur[k]=cur[k]===b.dataset.v?"":b.dataset.v;cur.propose[k]=0;render()});
+ a.querySelectorAll("[data-unit]").forEach(b=>b.onclick=()=>{cur.unite=b.dataset.unit;render()});
+ emplClic(a);
+ if($("#sansDim"))$("#sansDim").onclick=()=>{cur.sansDim=!cur.sansDim;if(cur.sansDim){cur.L=cur.l=cur.h=""}render()};
+ if($("#plus")){$("#plus").onclick=()=>{cur.qte=(+cur.qte||0)+1;render()};$("#minus").onclick=()=>{cur.qte=Math.max(1,(+cur.qte||1)-1);render()}}
+}
+
+// ---------- Parcours simplifié de Saïd ----------
+// Photos (revues une à une), mesures et quantité, catégorie reconnue, nom proposé, état et provenance, puis vérification.
+const S_STEPS=["Photos","Mesures","Catégorie","Nom","État","Vérifier"];
+// Journée : pas de page État / provenance (toujours « Bon état », provenance « Inventaire ») : l'étape 4 est sautée.
+const S_SAUT=s=>JOURNEE&&s===4;
+const S_SLOTS=[{t:"1. Vue d'ensemble",d:"Tout l'objet, de face, sur un fond dégagé.",i:"ens",req:1},{t:"2. De près",d:"La matière et les défauts.",i:"pres"}];
+const S_ETATS=["Neuf (emballé)","Bon état","Mauvais état"];
+// Libellés de Saïd → valeur enregistrée (la même que dans l'app d'Audrey)
+const S_PROV=[["Déposé ici","Dépôt"],["Cherché ailleurs","Collecte"],["Vient du container","Intradel"]];
+const MAT_EN={"Céramique":"en céramique","Bois massif":"en bois","Métal":"en métal","Verre":"en verre","PVC / plastique":"en PVC"};
+// Nom parlant : le nom reconnu, la matière quand elle est sûre, et les mesures. Modifiable ensuite.
+function nomParlant(base){const r=cur.reco,c=MAT_NOM[base];let m="";
+ if(c&&c.length===1)m=c[0];else if(c&&r)m=c.slice().sort((a,b)=>(r.mat[b]||0)-(r.mat[a]||0))[0];else if(!c&&r){const [x,p]=Object.entries(r.mat).sort((a,b)=>b[1]-a[1])[0];if(p>=.6)m=x}
+ const d=[cur.L,cur.l,cur.h].filter(Boolean);return [base,base.toLowerCase().includes((MAT_EN[m]||"").slice(3))?"":MAT_EN[m]].filter(Boolean).join(" ")+(d.length?" – "+d.join(" × ")+" cm":"")}
+function wizSaid(a){
+ if(!cur.slots){cur.slots=[0,1].map(i=>cur.photos[i]||null).concat(cur.photos.slice(2));cur.propose=cur.propose||{};cur.qual=cur.qual||[]}
+ const last=S_STEPS.length-1;
+ const vis=S_STEPS.filter((_,i)=>!S_SAUT(i)),pos=step-(JOURNEE&&step>4?1:0);
+ const head=`<div class="top"><span class="brand">Étape ${pos+1} sur ${vis.length}</span><button class="chip" id="cancel">Annuler</button></div>
+  <div class="steps">${vis.map((_,i)=>`<i class="${i<=pos?"on":""}"></i>`).join("")}</div>`;
+ let body="",ok=true,barre=null;
+ if(step===0&&cur.revoir!=null&&cur.slots[cur.revoir]){const i=cur.revoir;
+  const o=(cur.orig||[])[i],am=(cur.amel||[])[i];
+  body=`<h2>La photo est bonne ?</h2><img class="revoir" src="${cur.slots[i]}" alt="Photo ${i+1}">
+   <div class="avap">${o&&am?`<button class="chip ${cur.slots[i]===am?"sel":""}" data-choix="${i}" data-v="a">Améliorée</button><button class="chip ${cur.slots[i]===o?"sel":""}" data-choix="${i}" data-v="o">D'origine</button>`:""}<button class="chip" data-edit="${i}">Retoucher</button></div>${photoInfo(i)}`;
+  barre=`<button class="big ghost" id="reprendre" style="flex:1">Reprendre</button><button class="big vif" id="valide" style="flex:1;font-size:40px" aria-label="Valider la photo">✓</button>`;
+ } else if(step===0){
+  const card=(s,i)=>{const p=cur.slots[i];return `<div class="slot ${s.req&&!p?"req":""}">${p?`<button class="pic" data-voir="${i}" style="border:0;padding:0"><img src="${p}" alt="${esc(s.t)}"></button>`:`<div class="pic">${ICO[s.i]}</div>`}
+   <div><h3>${s.t}</h3><p>${s.d}</p>
+   ${(cur.qual||[])[i]?`<div class="warn">${cur.qual[i]}</div>`:""}
+   <div class="act">${p?`<button data-voir="${i}">Revoir</button><button data-shot="${i}">Reprendre</button>`:`<button class="go" data-shot="${i}" style="background:#ffd800;border-color:#ffd800">Prendre la photo</button><button data-gal="${i}">Galerie</button>`}</div></div></div>`};
+  body=`<h2>Deux photos</h2><p class="hint">La première suffit pour continuer.</p>${S_SLOTS.map(card).join("")}${cartePlus(2)}`;
+  ok=!!cur.slots[0];
+ } else if(step===1){
+  body=mesuresHtml();ok=mesuresOk(cur);
+ } else if(step===2){
+  const r=cur.reco,tile=c=>`<button class="tile ${cur.cat===c?"sel":""}" data-cat="${c}"><b>${c}</b><span>${esc(label(c))}</span></button>`;
+  const wait=!r&&RECO.etat==="charge"?`<div class="wait" id="recoWait">Préparation de la reconnaissance (une seule fois)… <progress max="100" value="${RECO.pct}"></progress></div>`:!r&&RECO.etat==="pret"?`<div class="wait">Analyse de la photo…</div>`:"";
+  const top=r?r.cats.filter(x=>x[1]>=.08).slice(0,3).map(x=>x[0]):[];
+  body=`<h2>C'est quoi comme matériau ?</h2><p class="hint">Touchez la bonne case.</p>${wait}
+   ${top.length?`<p class="sub">D'après la photo</p><div class="tiles">${top.map(tile).join("")}</div><p class="sub">Toutes les catégories</p>`:""}
+   <div class="tiles">${CATS.filter(([c])=>!top.includes(c)).map(([c])=>tile(c)).join("")}</div>`;
+  ok=!!cur.cat;
+ } else if(step===3){
+  if(!cur.nom&&cur.reco){let best="",p=0;for(const k in cur.reco.noms){const [c,v]=k.split("|");if(c===cur.cat&&cur.reco.noms[k]>p){p=cur.reco.noms[k];best=v}}if(best)cur.nom=nomParlant(best)}
+  body=`<h2>Le nom</h2><p class="hint">${cur.nom?"Proposé d'après la photo et les mesures. Vous pouvez le changer.":"Touchez un nom, ou écrivez-le."}</p>
+   <textarea class="t" id="nom" rows="2" style="resize:none" placeholder="ex. Lavabo en céramique">${esc(cur.nom)}</textarea>
+   <div class="chips">${(SUGG[cur.cat]||[]).map(s=>`<button class="chip" data-nom="${esc(s)}">${esc(s)}</button>`).join("")}</div>`;
+  ok=!!cur.nom.trim();
+ } else if(step===4){
+  body=`<h2>État</h2><div class="chips gros">${S_ETATS.map(e=>`<button class="chip ${cur.etat===e?"sel":""}" data-etats="${e}">${e}</button>`).join("")}</div>
+   <h2 style="margin-top:22px">D'où vient-il ?</h2><div class="chips gros">${S_PROV.map(([t,v])=>`<button class="chip ${cur.prov===v?"sel":""}" data-provs="${v}">${t}</button>`).join("")}</div>`;
+  ok=!!cur.etat&&!!cur.prov;
+ } else {
+  attribuerCode(cur);proposerDetails();
+  const ph=cur.slots.filter(Boolean),prov=(S_PROV.find(x=>x[1]===cur.prov)||[cur.prov])[0];
+  body=`<h2>Tout est juste ?</h2><p class="hint">${cur.type==="maj"?`<b>Annonce déjà en ligne</b> (${esc(cur.titreActuel||"")}) : elle sera confirmée, pas recréée. `:""}Touchez « Retour » pour corriger.</p>
+   <div class="photos">${ph.map(p=>`<div class="ph"><img src="${p}" alt=""></div>`).join("")}</div>
+   <div class="card recap"><dl><dt>Nom</dt><dd>${esc(cur.nom)}</dd><dt>Catégorie</dt><dd>${esc(label(cur.cat))}</dd>
+   ${dimTxt(cur)?`<dt>Mesures</dt><dd>${dimTxt(cur)}</dd>`:""}<dt>Quantité</dt><dd>${pieces(cur)}</dd>
+   ${JOURNEE?"":`<dt>État</dt><dd>${esc(cur.etat)}</dd><dt>Provenance</dt><dd>${esc(prov)}</dd>`}</dl></div>
+   <div class="hint" style="margin-top:12px${JOURNEE?";font-size:22px;color:var(--ink)":""}">${blocCode(JOURNEE?"Référence : ":"Écrivez ",JOURNEE?"":" sur le matériau (craie, scotch ou étiquette).")}</div>
+   <label class="f" for="note">Commentaire (facultatif)</label><textarea class="t" id="note" rows="3" style="resize:vertical" placeholder="marque, défaut, remarque…">${esc(cur.note)}</textarea>`;
+ }
+ a.innerHTML=head+body;
+ bar(barre??((step>0?`<button class="big ghost back" id="prev">Retour</button>`:"")+`<button class="big vif" id="next" ${ok?"":"disabled"}>${step===last?"Enregistrer":"Suivant"}</button>`));
+ $("#cancel").onclick=()=>{screen="home";oublierBrouillon();render()};
+ if($("#prev"))$("#prev").onclick=()=>{if(cur.type==="maj"&&cur.dejaVu){const k=cur;screen="doublon";dvSel=k.annonce;
+   cur={...nouvelleFiche(k.par),id:k.id,cree:k.cree,slots:k.slots,orig:k.orig,amel:k.amel,qual:k.qual,fait:k.fait,enCours:k.enCours,reco:k.reco,L:k.sansDim?"":k.L,l:k.sansDim?"":k.l,h:k.sansDim?"":k.h,sansDim:k.sansDim,qte:k.qte};render();return}
+  step--;if(S_SAUT(step))step--;render()};
+ if($("#reprendre")){$("#reprendre").onclick=()=>{slotCible=cur.revoir;$("#cam").click()};$("#valide").onclick=()=>{cur.revoir=null;render()}}
+ if($("#next"))$("#next").onclick=async()=>{trierDims(cur);if(JOURNEE&&step===1&&!cur.dejaVu&&cur.type!=="maj"){dvSel="";screen="doublon";render();return}
+  if(step<last){step++;if(S_SAUT(step))step++;render()}else{if(resEnCours){$("#next").disabled=true;await resEnCours}cur.qte=Math.max(1,parseInt(cur.qte)||1);if(cur.type!=="maj")cur.unite="pièce";
+  cur.photos=cur.slots.filter(Boolean);const f=sansBrouillonPhotos(cur);delete f.revoir;delete f.reco;await dbPut(f);oublierBrouillon();await load();if(!JOURNEE)toast(f.codeProv?"Matériau enregistré (référence à confirmer)":"Matériau enregistré : "+f.code);setTimeout(envoiAuto,300);if(JOURNEE){openId=f.id;screen="reference"}else screen="home";render()}};
+ const bind=k=>{const el=$("#"+k);if(el)el.oninput=()=>{cur[k]=el.value;if("Llhqte".includes(k)&&$("#next"))$("#next").disabled=!mesuresOk(cur);if(k==="nom")$("#next").disabled=!el.value.trim()}};
+ ["nom","L","l","h","qte","note"].forEach(bind);
+ photoClics(a);
+ a.querySelectorAll("[data-voir]").forEach(b=>b.onclick=()=>{cur.revoir=+b.dataset.voir;render()});
+ a.querySelectorAll("[data-unit]").forEach(b=>b.onclick=()=>{cur.unite=b.dataset.unit;render()});
+ a.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{if(cur.cat!==b.dataset.cat){cur.cat=b.dataset.cat;cur.nom="";cur.code=""}step++;if(S_SAUT(step))step++;render()});
+ a.querySelectorAll("[data-nom]").forEach(b=>b.onclick=()=>{trierDims(cur);cur.nom=nomParlant(b.dataset.nom);render()});
+ a.querySelectorAll("[data-etats]").forEach(b=>b.onclick=()=>{cur.etat=b.dataset.etats;render()});
+ a.querySelectorAll("[data-provs]").forEach(b=>b.onclick=()=>{cur.prov=b.dataset.provs;render()});
+ if($("#sansDim"))$("#sansDim").onclick=()=>{cur.sansDim=!cur.sansDim;if(cur.sansDim){cur.L=cur.l=cur.h=""}render()};
+ if($("#plus")){$("#plus").onclick=()=>{cur.qte=(+cur.qte||0)+1;render()};$("#minus").onclick=()=>{cur.qte=Math.max(1,(+cur.qte||1)-1);render()}}
+}
+
+// Mesures obligatoires, en cm. La quantité se compte toujours en pièces : m² et mètres courants se calculent
+// ensuite avec les mesures (carrelage, lattes…), un lot = X pièces (demande de Jérôme du 27/11/2026).
+const numOk=v=>parseFloat(String(v??"").replace(",","."))>0;
+// « Mesures non pertinentes » : petite quincaillerie, luminaires… (Jérôme, 27/11/2026). Sinon les 3 mesures sont obligatoires.
+const mesuresOk=f=>(f.sansDim||(numOk(f.L)&&numOk(f.l)&&numOk(f.h)))&&(parseInt(f.qte)||0)>=1;
+function mesuresHtml(){const d=(k,t)=>`<div><div class="cm"><input class="t" id="${k}" inputmode="decimal" value="${esc(cur[k])}" aria-label="${t} en centimètres"><span>cm</span></div><small>${t}</small></div>`;
+ const autreUnite=cur.type==="maj"&&cur.unite&&cur.unite!=="pièce";
+ return `<h2>Mesures et nombre de pièces</h2><p class="hint">Les 3 mesures sont obligatoires, <b>en centimètres</b>, sauf si elles n'ont pas de sens pour cet article. Peu importe l'ordre : l'app les range de la plus grande (L1) à la plus petite (L3).</p>
+  ${cur.sansDim?"":`<div class="dims">${d("L","L1 (plus grande)")}${d("l","L2")}${d("h","L3 (plus petite)")}</div>`}
+  <div class="chips" style="margin:10px 0 0"><button class="chip ${cur.sansDim?"sel":""}" id="sansDim">Mesures non pertinentes (petit article, luminaire…)</button></div>
+  <label class="f" for="qte">${autreUnite?"Combien ? (en "+esc(cur.unite)+")":"Combien de pièces ?"}</label>
+  <div class="qty"><button id="minus" aria-label="Moins">−</button><input class="t" id="qte" inputmode="numeric" value="${esc(cur.qte)}"><button id="plus" aria-label="Plus">+</button></div>
+  ${autreUnite?"":`<p class="hint" style="margin-top:8px">Un lot : comptez les pièces du lot. Les m² et les mètres courants se calculent ensuite avec les mesures.</p>`}`}
+// Pour la vérification : surface ou longueur totale déduite des pièces et des mesures (carrelage, parquet, bois…).
+function totaux(f){if(!mesuresOk(f)||f.sansDim)return "";const n=parseInt(f.qte)||1,v=x=>parseFloat(String(x).replace(",",".")),fr=x=>String(Math.round(x*100)/100).replace(".",",");
+ if(["CAR","PAR","ISO","TOI"].includes(f.cat))return "soit "+fr(n*v(f.L)*v(f.l)/1e4)+" m²";
+ if(f.cat==="BOI")return "soit "+fr(n*v(f.L)/100)+" m courants";return ""}
+const pieces=f=>(f.type==="maj"&&f.unite&&f.unite!=="pièce")?`${esc(f.qte)} ${esc(f.unite)}`:`${esc(f.qte)} pièce${+f.qte>1?"s":""}`;
+// Poids : pesé si possible, sinon estimé d'après la matière et les mesures (poids.js, même calcul que la caisse).
+const poidsEstime=()=>Poids.estimer({nom:cur.nom,titre:cur.titreBase,cat:cur.cat,matiere:cur.matiere,unite:cur.unite,L:cur.L,l:cur.l,h:cur.h});
+const parUnite=()=>cur.unite==="pièce"?"par pièce":"par "+cur.unite;
+function poidsInfo(e){return e?`Estimé d'après ${e.base} : environ ${String(e.kg).replace(".",",")} kg.`:"Pesez si possible, ou laissez vide."}
+function poidsHtml(){const e=poidsEstime();if(cur.poidsEst&&e)cur.poids=String(e.kg).replace(".",",");
+ return `<label class="f" for="poids">Poids en kg ${parUnite()} (facultatif)</label>
+ <input class="t" id="poids" inputmode="decimal" value="${esc(cur.poids||"")}" placeholder="${e?String(e.kg).replace(".",","):""}">
+ <p class="hint" id="poidsInfo" style="margin:6px 0 0">${cur.poids&&!cur.poidsEst?"Poids pesé.":poidsInfo(e)}</p>
+ <div class="chips" style="margin-top:0"><button class="chip" id="poidsEst" ${e?"":"hidden"}>Prendre l'estimation</button></div>`}
+function majPoids(){const e=poidsEstime(),i=$("#poids");if(!i)return;i.placeholder=e?String(e.kg).replace(".",","):"";$("#poidsEst").hidden=!e;
+ if(cur.poidsEst&&e){cur.poids=String(e.kg).replace(".",",");i.value=cur.poids}if(!cur.poids||cur.poidsEst)$("#poidsInfo").textContent=poidsInfo(e)}
+function emplHtml(){const e=emplParts(cur.empl),conseil=ZONE_CAT[cur.cat];
+ const c=(z,t)=>`<button class="chip zone ${e.z===z?"sel":""}" data-ez="${z}" style="--zc:${ZONE_COUL[z]}">${t}</button>`;
+ let h=`<label class="f">Où est-il rangé ? <small class="ia">${esc(cur.empl||"pas encore choisi")}</small></label>
+  <div class="chips">${c("R","Pas encore rangé")}${Object.keys(ZONES).map(z=>c(z,z)).join("")}</div>
+  ${conseil?`<p class="hint">Zone conseillée pour cette catégorie : <b>${conseil}</b> (${esc(ZONES[conseil][0])}).</p>`:""}`;
+ if(ZONES[e.z]){h+=`<label class="f">Numéro (travée, peigne ou gondole)</label><div class="chips">${Array.from({length:ZONES[e.z][1]},(_,i)=>`<button class="chip ${e.t==String(i+1)?"sel":""}" data-et="${i+1}">${e.z}${i+1}</button>`).join("")}</div>`;
+  if(e.t&&!"DE".includes(e.z))h+=`<label class="f">Niveau (0 = au sol)</label><div class="chips">${[0,1,2,3,4,5].map(n=>`<button class="chip ${e.n===String(n)?"sel":""}" data-en="${n}">${n}</button>`).join("")}</div>`}
+ return h}
+function emplClic(a){a.querySelectorAll("[data-ez]").forEach(b=>b.onclick=()=>{const z=b.dataset.ez;cur.empl=z===emplParts(cur.empl).z&&z!=="R"?"":z;render()});
+ a.querySelectorAll("[data-et]").forEach(b=>b.onclick=()=>{const e=emplParts(cur.empl);cur.empl=e.z+b.dataset.et+("DE".includes(e.z)?"-0":"");render()});
+ a.querySelectorAll("[data-en]").forEach(b=>b.onclick=()=>{const e=emplParts(cur.empl);cur.empl=e.z+e.t+"-"+b.dataset.en;render()})}
+
+// ---------- Photos : appareil photo ou galerie du téléphone, puis amélioration automatique (photo.js) ----------
+// Photos réduites à 1600 px pour le site et pour garder le téléphone léger. L'original est gardé pendant l'encodage :
+// on peut revenir à la photo d'origine d'un toucher (cur.orig), la photo améliorée est dans cur.amel.
+let slotCible=0, PHOTO_OPTI=true, PHOTO_FOND=true;
+const chargerImg=src=>new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=src});
+async function lireFichier(file){const url=URL.createObjectURL(file);
+ try{const img=await chargerImg(url),k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement("canvas");
+  c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const x=c.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(img,0,0,c.width,c.height);return c}
+ finally{URL.revokeObjectURL(url)}}
+const TABS=["slots","orig","amel","qual","fait","enCours"];
+function assurerPhotos(f){TABS.forEach(k=>{if(!Array.isArray(f[k]))f[k]=[]})}
+function retirerPhoto(i){assurerPhotos(cur);if(i<2){TABS.forEach(k=>cur[k][i]=k==="slots"?null:"");cur.reco=null}else TABS.forEach(k=>cur[k].splice(i,1));if(cur.revoir===i)cur.revoir=null}
+const sansBrouillonPhotos=c=>{const f={...c};["slots","orig","amel","qual","fait","enCours"].forEach(k=>delete f[k]);return f};
+const ecranPhotos=()=>(screen==="wiz"||screen==="wizs")&&step===0;
+async function ajouterPhoto(file,i){const f=cur;assurerPhotos(f);let c;
+ try{c=await lireFichier(file)}catch(e){toast("Photo illisible : choisissez une photo JPEG ou PNG");return}
+ if(f!==cur)return;
+ i=Math.min(i,f.slots.length);const o=c.toDataURL("image/jpeg",.85);
+ f.slots[i]=o;f.orig[i]=o;f.amel[i]="";f.fait[i]="";f.qual[i]=qualite(c);f.enCours[i]=PHOTO_OPTI;
+ if(screen==="wizs")f.revoir=i;
+ if(ecranPhotos()&&f===cur)render();
+ if(PHOTO_OPTI){try{const r=await PhotoOpti.ameliorer(c,{mode:i===0?"ensemble":"pres",fond:PHOTO_FOND});
+   if(f.orig[i]===o){f.amel[i]=r.url;f.slots[i]=r.url;f.qual[i]=r.conseils.map(esc).join("<br>");f.fait[i]=r.fait.length?"Améliorée : "+r.fait.join(", ")+".":""}}
+  catch(e){}
+  if(f.orig[i]===o)f.enCours[i]=false}
+ if(i<2&&f.orig[i]===o){f.reco=null;analyser(f)}
+ garderBrouillon();if(ecranPhotos()&&f===cur)render()}
+// Plusieurs photos choisies dans la galerie : la 1re à la place visée, les suivantes dans les places vides puis à la suite.
+async function ajouterPhotos(files,i){for(const file of files){await ajouterPhoto(file,i);
+ i=[0,1].find(k=>!cur.slots[k]);if(i==null)i=cur.slots.length}}
+$("#cam").onchange=e=>{const fs=[...e.target.files];e.target.value="";if(fs.length)ajouterPhotos(fs,slotCible)};
+$("#gal").onchange=e=>{const fs=[...e.target.files];e.target.value="";if(fs.length)ajouterPhotos(fs,slotCible)};
+function photoClics(a){
+ a.querySelectorAll("[data-shot]").forEach(b=>b.onclick=()=>{slotCible=+b.dataset.shot;$("#cam").click()});
+ a.querySelectorAll("[data-gal]").forEach(b=>b.onclick=()=>{slotCible=+b.dataset.gal;$("#gal").click()});
+ a.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{retirerPhoto(+b.dataset.rm);render()});
+ a.querySelectorAll("[data-orig]").forEach(b=>b.onclick=()=>{const i=+b.dataset.orig;cur.slots[i]=cur.slots[i]===cur.amel[i]?cur.orig[i]:cur.amel[i];if(i<2){cur.reco=null;analyser(cur)}render()});
+ a.querySelectorAll("[data-edit]").forEach(b=>b.onclick=async()=>{const i=+b.dataset.edit,f=cur;assurerPhotos(f);const avant=f.slots[i];if(!avant||f.enCours[i])return;
+  const o=f.orig[i]||avant,am=f.amel[i]||(avant!==o?avant:"");const r=await Editeur.ouvrir({orig:o,amel:am});if(!r||f!==cur)return;
+  f.orig[i]=o;f.amel[i]=r;f.slots[i]=r;f.fait[i]="Retouchée à la main (l'originale reste disponible).";if(i<2){f.reco=null;analyser(f)}garderBrouillon();render()});
+ a.querySelectorAll("[data-choix]").forEach(b=>b.onclick=()=>{const i=+b.dataset.choix,v=b.dataset.v==="o"?cur.orig[i]:cur.amel[i];if(v&&v!==cur.slots[i]){cur.slots[i]=v;if(i<2){cur.reco=null;analyser(cur)}}render()})}
+(async()=>{
+ try{await openDb();await load();
+  // Lien ou QR code de la journée d'encodage : …/encodage/#cle=… relie le téléphone à la caisse d'un coup.
+  const h=new URLSearchParams(location.hash.slice(1));if(h.get("cle")){SITE_CLE=h.get("cle").trim();await putSet("siteCle",SITE_CLE);history.replaceState(null,"",location.pathname+location.search);setTimeout(()=>toast("Téléphone relié à la caisse"),400)}brouillon=await getSet("brouillon")||null;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
+ catch(e){$("#app").innerHTML='<h1>Problème de stockage</h1><p class="hint">Le téléphone refuse d\'enregistrer les données. Ouvrez l\'app dans Chrome, pas en navigation privée.</p>';return}
+ render();majLastStock();
+ if(PHOTO_OPTI&&navigator.onLine)setTimeout(()=>PhotoOpti.charger(),1500);
+ setTimeout(()=>{remplirReserve();envoiAuto()},3000);setInterval(()=>{remplirReserve();envoiAuto()},60000);addEventListener("online",()=>setTimeout(()=>{remplirReserve();envoiAuto()},2000));
+ if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js");
+})();
+
+</script>
+</body>
+</html>

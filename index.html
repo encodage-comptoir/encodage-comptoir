@@ -116,6 +116,7 @@ pre.txt{white-space:pre-wrap;font-family:var(--body);font-size:16px;background:v
 .wait{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:15px;margin:0 0 12px}
 .wait progress{flex:1;height:8px}
 .big.vif{background:#ffd800;color:#1d2328}
+body.journee .hint .code{font-size:34px;padding:6px 14px;border-radius:10px}
 /* Parcours de Saïd : boutons et choix sélectionnés en jaune vif */
 body.said .big.ghost,body.said .slot .act button,body.said .chip.sel,body.said .tile.sel{background:#ffd800;color:#1d2328;border-color:#ffd800}
 body.said .chip.sel,body.said .tile.sel{border-color:#1d2328}
@@ -141,7 +142,11 @@ body.said .steps i.on{background:#ffd800}
 <script src="editeur.js"></script>
 <script>
 "use strict";
-const VERSION="9.3 (retouche des photos dans l'app)";
+const VERSION="9.5 (journée : reconnaît les annonces déjà encodées)";
+// Deux apps, un seul code : l'app du quotidien (/encodage/) et l'app de la journée d'encodage (/encodage/journee/),
+// qui garde ses fiches à part. Journée : prénom + équipe obligatoires, encodage d'office, état « Bon état » et provenance
+// « Inventaire » sans les demander, référence en très grand, numéro d'ordre par équipe (A-001…) pour les étiquettes.
+const JOURNEE=location.pathname.includes("/journee/");
 // ---------- Données de référence ----------
 // Préfixes et catégories : les noms doivent être identiques aux catégories du back-office Impulsion (vérifiés le 14/10/2026).
 const CATS=[
@@ -205,7 +210,7 @@ function transport(f){const d=[f.L,f.l,f.h].map(x=>parseFloat(String(x).replace(
 // ---------- Stockage (IndexedDB, sur le téléphone) ----------
 let idb;
 function openDb(){return new Promise((ok,ko)=>{// La version d'essai garde ses fiches à part, pour ne pas mélanger avec les vraies.
-const r=indexedDB.open(location.pathname.includes("/essai/")?"comptoir-essai":"comptoir",1);
+const r=indexedDB.open(location.pathname.includes("/essai/")?"comptoir-essai":JOURNEE?"comptoir-journee":"comptoir",1);
  r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("fiches",{keyPath:"id"});d.createObjectStore("reglages")};
  r.onsuccess=()=>{idb=r.result;ok()};r.onerror=()=>ko(r.error)})}
 function tx(store,mode,fn){return new Promise((ok,ko)=>{const t=idb.transaction(store,mode),s=t.objectStore(store);const res=fn(s);
@@ -217,7 +222,7 @@ const getSet=k=>tx("reglages","readonly",s=>s.get(k));
 const putSet=(k,v)=>tx("reglages","readwrite",s=>s.put(v,k));
 
 let fiches=[], LAST={...LAST0};
-async function load(){fiches=(await dbAll()).sort((a,b)=>b.cree-a.cree);const l=await getSet("last");if(l)LAST={...LAST0,...l};recoOn=(await getSet("reco"))!==false;ENVOI_URL=(await getSet("envoi"))||ENVOI_URL0;SITE_CLE=(await getSet("siteCle"))||"";SITE_API=(await getSet("siteApi"))||"";nomAutre=(await getSet("nom"))||"";RESERVE=(await getSet("reserve"))||{};EQUIPE=(await getSet("equipe"))||"";PHOTO_OPTI=(await getSet("photoOpti"))!==false;PHOTO_FOND=(await getSet("photoFond"))!==false}
+async function load(){fiches=(await dbAll()).sort((a,b)=>b.cree-a.cree);const l=await getSet("last");if(l)LAST={...LAST0,...l};recoOn=(await getSet("reco"))!==false;ENVOI_URL=(await getSet("envoi"))||ENVOI_URL0;SITE_CLE=(await getSet("siteCle"))||"";SITE_API=(await getSet("siteApi"))||"";RESERVE=(await getSet("reserve"))||{};if(JOURNEE&&!EQUIPE)EQUIPE=(await getSet("equipe"))||"";PHOTO_OPTI=(await getSet("photoOpti"))!==false;PHOTO_FOND=(await getSet("photoFond"))!==false}
 
 // ---------- Outils ----------
 let screen="home", cur=null, step=0, openId=null;
@@ -225,8 +230,6 @@ let screen="home", cur=null, step=0, openId=null;
 // Un seul parcours, le parcours simple, pour tout le monde (Jérôme, 27/11/2026) : plus d'écran « Qui encode ? ».
 // Le prénom (ou le nom d'équipe) est demandé une fois sur le téléphone et suit chaque fiche jusqu'à la caisse.
 let qui="autre", nomAutre="", EQUIPE="";
-// Équipe (journée d'encodage) : A à E. Chaque fiche reçoit un numéro d'ordre par équipe (A-001, A-002…) donné par le site
-// au moment de l'envoi, dans l'ordre d'enregistrement : la caisse imprime les étiquettes de chaque équipe en bande, dans l'ordre.
 const EQUIPES=["A","B","C","D","E"];
 const ordreTxt=f=>f.equipe&&f.ordre?f.equipe+"-"+String(f.ordre).padStart(3,"0"):"";
 const simple=()=>qui==="said"||qui==="autre";
@@ -273,7 +276,7 @@ function reserverCode(f){if(!lieCaisse()||!f.codeProv)return;const cat=f.cat;
   document.querySelectorAll("[data-code]").forEach(e=>e.textContent=f.code);document.querySelectorAll("[data-ok]").forEach(e=>e.hidden=false);document.querySelectorAll("[data-prov]").forEach(e=>e.hidden=true)}
   catch(e){}finally{resEnCours=null}})()}
 // Avant l'envoi : les références provisoires sont confirmées par le site (jamais envoyées telles quelles).
-async function confirmerCodes(list){for(const f of list){if(!f.codeProv||f.type==="maj")continue;const [n]=await demanderNumeros(f.cat,1);
+async function confirmerCodes(list){for(const f of list){if(!f.codeProv||(f.type==="maj"&&!f.codeNouveau))continue;const [n]=await demanderNumeros(f.cat,1);
  f.code=f.cat+n;f.codeSur=f.code;f.codeProv=false;f.aEtiqueter=1;await dbPut(f)}}
 const blocCode=(avant,apres)=>`<div data-ok ${cur.codeProv?"hidden":""}>${avant}<span class="code" data-code>${cur.codeProv?"":esc(cur.code)}</span>${apres}</div>
  <div class="warn" data-prov ${cur.codeProv?"":"hidden"}>Pas de réseau : la référence n'est pas encore confirmée. <b>N'écrivez rien sur l'objet.</b> Mettez-le de côté avec un papier « à étiqueter » : la référence s'affichera dans la liste dès le retour du réseau.</div>`;
@@ -308,7 +311,7 @@ async function envoiAuto(){if(!lieCaisse()||!navigator.onLine||!fiches.some(f=>!
 // Même clé que la caisse (Réglages des deux côtés). Avant le 30/10/2026, cela passait par le dépôt GitHub (bac à sable).
 let SITE_CLE="",SITE_API="";
 // Adresse de l'API : celle du réglage, sinon celle du site où l'app est ouverte (…/encodage/ → …/api/index.php).
-const apiSite=()=>(SITE_API||(/^https?:$/.test(location.protocol)&&!/github\.io$/.test(location.hostname)?new URL("../api/",location.href).href:"")).replace(/\/?(index\.php)?$/,"/index.php");
+const apiSite=()=>(SITE_API||(/^https?:$/.test(location.protocol)&&!/github\.io$/.test(location.hostname)?new URL("../api/",document.baseURI).href:"")).replace(/\/?(index\.php)?$/,"/index.php");
 const lieCaisse=()=>!!(SITE_CLE&&apiSite());
 const appelSite=(a,get,corps)=>{const u=new URL(apiSite());u.searchParams.set("a",a);Object.entries(get).forEach(([k,v])=>u.searchParams.set(k,v));
  return fetch(u,{method:"POST",cache:"no-store",headers:{"X-Cle-Caisse":SITE_CLE},body:corps??""})};
@@ -412,9 +415,11 @@ function download(file){const u=URL.createObjectURL(file),a=document.createEleme
 
 // ---------- Écrans ----------
 function render(){
- const a=$("#app");window.scrollTo(0,0);document.body.classList.toggle("said",simple());
+ const a=$("#app");window.scrollTo(0,0);document.body.classList.toggle("said",simple());document.body.classList.toggle("journee",JOURNEE);
  if(screen==="home"&&brouillon)return ecranBrouillon(a);
- if((screen==="home"&&!nomAutre)||screen==="quiAutre")return ecranAutre(a);
+ if((screen==="home"&&!nomAutre)||screen==="quiAutre")return JOURNEE?ecranJournee(a):ecranAutre(a);
+ if(screen==="reference")return ecranReference(a);
+ if(screen==="doublon")return ecranDoublon(a);
  if(screen==="home"&&simple())return accueilSaid(a);
  if(screen==="home"){
   const todo=fiches.filter(f=>!f.envoye), done=fiches.filter(f=>f.envoye);
@@ -493,6 +498,9 @@ function render(){
    <h1 style="margin-top:28px">Copie de sécurité</h1>
    <p class="hint">Les fiches restent sur ce téléphone, même après l'envoi. Ce bouton en fait un fichier (fiches et photos), à garder ou à transmettre si le site ne répond pas.</p>
    <div class="chips"><button class="chip" id="copie">Télécharger toutes les fiches (${fiches.length})</button></div>
+   ${JOURNEE?`<h1 style="margin-top:28px">Annonces déjà encodées</h1>
+   <p class="hint">Pendant l'encodage, l'app propose les annonces existantes qui ressemblent à la photo et aux mesures. Avant la journée, une seule fois et de préférence sur un ordinateur : préparez les photos du stock (quelques minutes). Il faut la clé de la caisse.</p>
+   <div class="chips"><button class="chip" id="prepEmp">Préparer la reconnaissance du stock</button></div><p class="hint" id="prepEtat">${EMP&&EMP.size?EMP.size+" annonces avec photo prêtes sur ce téléphone.":""}</p>`:""}
    <h1 style="margin-top:28px">Amélioration des photos</h1>
    <p class="hint">Après chaque photo, l'app corrige la lumière et les couleurs, recadre sur l'objet, adoucit le fond et donne des conseils. L'original reste disponible. Tout se fait sur le téléphone (modèle de 4,5 Mo téléchargé une fois).</p>
    <div class="chips"><button class="chip ${PHOTO_OPTI?"sel":""}" id="optiOn">Activée</button><button class="chip ${PHOTO_OPTI?"":"sel"}" id="optiOff">Désactivée</button></div>
@@ -506,6 +514,9 @@ function render(){
   bar(`<button class="big ghost back" id="bk">Retour</button><button class="big" id="ok">Enregistrer</button>`);
   $("#bk").onclick=()=>{screen="home";render()};
   if($("#delier"))$("#delier").onclick=async()=>{SITE_CLE="";await putSet("siteCle","");toast("Délié de la caisse");render()};
+  if($("#prepEmp"))$("#prepEmp").onclick=async()=>{const cle=prompt("Clé de la caisse (la même que dans les Réglages de la caisse) :");if(!cle)return;const b=$("#prepEmp"),e=$("#prepEtat");b.disabled=true;
+   try{const r=await preparerEmpreintes(cle.trim(),t=>e.textContent="Préparation : "+t);e.textContent=`Terminé : ${r.n} annonces sur ${r.total} prêtes${r.ko?`, ${r.ko} photo${r.ko>1?"s":""} illisible${r.ko>1?"s":""}`:""}. Les téléphones les reçoivent d'eux-mêmes.`}
+   catch(x){e.textContent="Pas possible : "+(x&&x.message||x)}b.disabled=false};
   $("#copie").onclick=()=>{if(!fiches.length){toast("Aucune fiche sur ce téléphone");return}download(exportFile(fiches));toast("Copie téléchargée")};
   $("#optiOn").onclick=async()=>{await putSet("photoOpti",true);PHOTO_OPTI=true;render()};$("#optiOff").onclick=async()=>{await putSet("photoOpti",false);PHOTO_OPTI=false;render()};
   $("#fondOn").onclick=async()=>{await putSet("photoFond",true);PHOTO_FOND=true;render()};$("#fondOff").onclick=async()=>{await putSet("photoFond",false);PHOTO_FOND=false;render()};
@@ -530,27 +541,49 @@ function ecranBrouillon(a){
  bar(`<button class="big vif" id="reprise">Reprendre</button>`);
  $("#reprise").onclick=()=>{cur=c;step=brouillon.step;nomAutre=brouillon.nomAutre||nomAutre;screen=brouillon.screen;if(cur.type==="maj"){annId=cur.annonce;chargerAnnonces()}brouillon=null;render()};
  $("#abandon").onclick=()=>{const b=$("#abandon");if(!b.dataset.c){b.dataset.c=1;b.textContent="Appuyez encore pour abandonner";return}oublierBrouillon();render()}}
-const nouvelleFiche=par=>({equipe:EQUIPE,id:Date.now()+"-"+Math.random().toString(36).slice(2,7),cree:Date.now(),par,code:"",cat:"",nom:"",etat:"",L:"",l:"",h:"",qte:1,unite:"pièce",prix:"",note:"",photos:[],envoye:"",matiere:"",couleur:"",lieu:"",empl:POIDS_EMPL?"R":"",propose:{},qual:[]});
+const nouvelleFiche=par=>({id:Date.now()+"-"+Math.random().toString(36).slice(2,7),cree:Date.now(),par,code:"",cat:"",nom:"",etat:"",L:"",l:"",h:"",qte:1,unite:"pièce",prix:"",note:"",photos:[],envoye:"",matiere:"",couleur:"",lieu:"",empl:POIDS_EMPL?"R":"",propose:{},qual:[],...(JOURNEE?{equipe:EQUIPE,etat:"Bon état",prov:"Inventaire"}:{})});
 const ligneFiche=f=>`<button class="item" data-open="${f.id}"><div class="thumb">${f.photos[0]?`<img src="${f.photos[0]}" alt="">`:esc(f.cat)}</div>
    <div><div class="n">${esc(f.type==="maj"?(f.statut==="introuvable"?f.titreActuel:titrePropose(f)):f.nom)}</div>
    <div class="d">${f.codeProv?"":`<span class="code">${esc(f.code)}</span> `}${esc(f.qte)} ${esc(f.unite)}${ordreTxt(f)?` · fiche <b>${ordreTxt(f)}</b>`:""}</div>
    <span class="pill ${f.envoye?"ok":""}">${f.envoye?"envoyé le "+f.envoye:"à envoyer"}</span>${f.codeProv?` <span class="pill">référence à confirmer</span>`:f.aEtiqueter?` <span class="pill" style="background:#ffd800">à écrire sur l'objet : ${esc(f.code)}</span>`:""}${f.type==="maj"?` <span class="pill">${f.statut==="introuvable"?"introuvable":"annonce complétée"}</span>`:""}</div></button>`;
-// Prénom (ou « Équipe 3 – Marie »), retenu sur ce téléphone. Il suit chaque fiche jusqu'à la caisse.
-async function ecranAutre(a){const deja=(await getSet("autres"))||[];
- a.innerHTML=`<div class="top"><span class="brand">Comptoir des Matériaux</span>${nomAutre?`<button class="chip" id="bk">Retour</button>`:""}</div><h1>Votre prénom</h1>
-  <p class="hint">Ou le nom de votre équipe. Il accompagne chaque fiche jusqu'à la caisse.</p>
-  ${deja.length?`<div class="chips gros">${deja.map(n=>`<button class="chip" data-nm="${esc(n)}">${esc(n)}</button>`).join("")}</div>`:""}
-  <input class="t" id="nm" autocomplete="given-name" placeholder="ex. Marie" maxlength="40" value="${esc(nomAutre)}">
-  <label class="f">Votre équipe (journée d'encodage)</label>
-  <div class="chips gros">${EQUIPES.map(e=>`<button class="chip ${EQUIPE===e?"sel":""}" data-eq="${e}">${e}</button>`).join("")}<button class="chip ${EQUIPE?"":"sel"}" data-eq="">Pas d'équipe</button></div>`;
+// « Qui encode ? » à chaque ouverture (Jérôme, 27/11/2026) : Audrey, Saïd, Jérôme, les prénoms déjà utilisés sur ce
+// téléphone, ou un autre prénom. Le prénom suit chaque fiche jusqu'à la caisse. Un seul parcours pour tout le monde.
+const HABITUES=["Audrey","Saïd","Jérôme"];
+// Journée d'encodage : prénom et équipe obligatoires (repris de la dernière fois), puis l'encodage démarre d'office.
+async function ecranJournee(a){const dn=(await getSet("nom"))||"";if(!EQUIPE)EQUIPE=(await getSet("equipe"))||"";
+ a.innerHTML=`<div class="top"><span class="brand">Journée d'encodage</span>${nomAutre?`<button class="chip" id="bk">Retour</button>`:""}</div><h1>Votre prénom et votre équipe</h1>
+  <p class="hint">Ils accompagnent chaque fiche jusqu'à la caisse, où les étiquettes sont imprimées équipe par équipe.</p>
+  <label class="f" for="nm">Prénom</label><input class="t" id="nm" autocomplete="given-name" placeholder="Votre prénom" maxlength="40" value="${esc(nomAutre||dn)}">
+  <label class="f">Équipe</label><div class="chips gros">${EQUIPES.map(e=>`<button class="chip ${EQUIPE===e?"sel":""}" data-eq="${e}" style="min-width:64px">${e}</button>`).join("")}</div>
+  ${lieCaisse()?"":`<div class="warn" style="margin-top:12px">Ce téléphone n'est pas encore relié à la caisse : scannez le QR code de la fiche « relier son téléphone ».</div>`}
+  <p class="hint" style="text-align:center;font-size:14px;margin-top:28px">Version ${VERSION}</p>`;
  bar(`<button class="big vif" id="go" disabled>Commencer</button>`);
- const go=async n=>{n=n.trim();if(!n)return;nomAutre=n;await putSet("nom",n);await putSet("autres",[n,...deja.filter(x=>x!==n)].slice(0,6));screen="home";render()};
- $("#go").disabled=!$("#nm").value.trim();$("#nm").oninput=e=>$("#go").disabled=!e.target.value.trim();
- a.querySelectorAll("[data-eq]").forEach(b=>b.onclick=async()=>{EQUIPE=b.dataset.eq;await putSet("equipe",EQUIPE);a.querySelectorAll("[data-eq]").forEach(c=>c.classList.toggle("sel",c===b))});$("#go").onclick=()=>go($("#nm").value);
+ const maj=()=>$("#go").disabled=!($("#nm").value.trim()&&EQUIPE);maj();$("#nm").oninput=maj;
+ a.querySelectorAll("[data-eq]").forEach(b=>b.onclick=()=>{EQUIPE=b.dataset.eq;a.querySelectorAll("[data-eq]").forEach(c=>c.classList.toggle("sel",c===b));maj()});
+ $("#go").onclick=async()=>{nomAutre=$("#nm").value.trim();await putSet("nom",nomAutre);await putSet("equipe",EQUIPE);chargerEmpreintes().catch(()=>{});chargerAnnonces();cur=nouvelleFiche(nomQui());step=0;screen="wizs";render()};
+ if($("#bk"))$("#bk").onclick=()=>{screen="home";render()}}
+// Journée : après « Enregistrer », la référence en très grand, puis le matériau suivant.
+function ecranReference(a){const f=fiches.find(x=>x.id===openId);if(!f){screen="home";return render()}
+ a.innerHTML=`<div class="top"><span class="brand">Bonjour ${esc(nomQui())} · équipe ${esc(EQUIPE)}</span><button class="chip" id="mes">Mes fiches</button></div>
+  ${f.codeProv?`<h1>Enregistré</h1><div class="warn" style="font-size:20px;margin-top:16px">Pas de réseau : la référence n'est pas encore confirmée. <b>N'écrivez rien sur l'objet.</b> Mettez-le de côté avec un papier « à étiqueter » : la référence s'affichera dans « Mes fiches » au retour du réseau.</div>`
+  :`<h1>Écrivez sur l'objet :</h1><div style="font-family:var(--display);font-weight:800;font-size:min(22vw,120px);line-height:1;letter-spacing:.02em;text-align:center;background:#1d2328;color:#fff;border-radius:18px;padding:28px 10px;margin:18px 0">${esc(f.code)}</div>
+   <p class="hint" style="text-align:center">${f.type==="maj"?"Annonce déjà existante : "+esc(f.titreActuel||f.nom)+". Rien n'est encodé deux fois.<br>":esc(f.nom)+". "}Craie, marqueur sur scotch de masquage, ou papier collé. L'étiquette imprimée viendra ensuite.</p>`}`;
+ bar(`<button class="big vif" id="suiv" style="min-height:76px;font-size:24px">Matériau suivant</button>`);
+ $("#suiv").onclick=()=>{cur=nouvelleFiche(nomQui());step=0;screen="wizs";render()};$("#mes").onclick=()=>{screen="home";render()}}
+async function ecranAutre(a){const deja=((await getSet("autres"))||[]).filter(n=>!HABITUES.includes(n));
+ a.innerHTML=`<div class="top"><span class="brand">Comptoir des Matériaux</span>${nomAutre?`<button class="chip" id="bk">Retour</button>`:""}</div><h1>Qui encode ?</h1>
+  <p class="hint">Touchez votre prénom.</p>
+  <div style="display:flex;flex-direction:column;gap:12px;margin-top:4px">${HABITUES.concat(deja).map(n=>`<button class="big ghost" data-nm="${esc(n)}" style="min-height:76px;font-size:26px">${esc(n)}</button>`).join("")}</div>
+  <label class="f" for="nm" style="margin-top:22px">Quelqu'un d'autre</label>
+  <input class="t" id="nm" autocomplete="given-name" placeholder="Votre prénom" maxlength="40">
+  <p class="hint" style="text-align:center;font-size:14px;margin-top:28px">Version ${VERSION}</p>`;
+ bar(`<button class="big vif" id="go" disabled>Commencer</button>`);
+ const go=async n=>{n=n.trim();if(!n)return;nomAutre=n;await putSet("nom",n);if(!HABITUES.includes(n))await putSet("autres",[n,...deja.filter(x=>x!==n)].slice(0,5));screen="home";render()};
+ $("#nm").oninput=e=>$("#go").disabled=!e.target.value.trim();$("#go").onclick=()=>go($("#nm").value);
  if($("#bk"))$("#bk").onclick=()=>{screen="home";render()};a.querySelectorAll("[data-nm]").forEach(b=>b.onclick=()=>go(b.dataset.nm))}
 function accueilSaid(a){
  const todo=fiches.filter(f=>!f.envoye), etiq=fiches.filter(f=>f.envoye&&f.aEtiqueter), done=fiches.filter(f=>f.envoye&&!f.aEtiqueter);
- a.innerHTML=`<div class="top"><span class="brand">Bonjour ${esc(nomQui())}${EQUIPE?" · équipe "+EQUIPE:""}</span><span><button class="chip" id="qui">Changer de prénom</button> <button class="chip" id="set">Réglages</button></span></div>
+ a.innerHTML=`<div class="top"><span class="brand">Bonjour ${esc(nomQui())}${JOURNEE&&EQUIPE?" · équipe "+EQUIPE:""}</span><span><button class="chip" id="qui">Changer</button> <button class="chip" id="set">Réglages</button></span></div>
   <button class="big vif" id="new" style="min-height:130px;font-size:28px;margin-top:6px">Encoder un matériau</button>
   <button class="big ghost" id="ann" style="margin-top:12px">Compléter une annonce existante</button>
   ${lieCaisse()?"":`<div class="warn" style="margin-top:12px">Ce téléphone n'est pas encore relié à la caisse : demandez le lien ou le QR code de la journée, ou entrez la clé dans Réglages.</div>`}
@@ -601,7 +634,7 @@ async function recoCharger(){
  RECO.etat="charge";RECO.pct=0;
  return RECO.wait=(async()=>{try{
   await PhotoOpti.ort();
-  ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=new URL("essai/vendor/",location.href).href;
+  ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=new URL("essai/vendor/",document.baseURI).href;
   const lib=await (await fetch("essai/modeles/libelles.json")).json();
   RECO.cls=lib.classes.map(c=>{const b=atob(c.e),v=new Float32Array(b.length);let n=0;for(let i=0;i<b.length;i++){const q=b.charCodeAt(i);v[i]=(q>127?q-256:q)*c.k;n+=v[i]*v[i]}n=Math.sqrt(n);for(let i=0;i<v.length;i++)v[i]/=n;return{...c,vec:v}});
   const r=await fetch("essai/modeles/mobileclip_s0.onnx"),tot=+r.headers.get("content-length")||23e6,rd=r.body.getReader(),parts=[];let got=0;
@@ -611,7 +644,7 @@ async function recoCharger(){
  }catch(e){RECO.etat="erreur";RECO.err=String(e&&e.message||e);recoMaj()}})()}
 // Met à jour l'écran ouvert quand le chargement ou l'analyse avancent.
 const recoTxt=()=>RECO.etat==="pret"?"Prête":RECO.etat==="charge"?"Téléchargement : "+RECO.pct+" %":RECO.etat==="erreur"?"Problème : "+esc(RECO.err):"Pas encore chargée sur ce téléphone";
-function recoMaj(){if(screen==="reglages"){const e=$("#recoEtat");if(e)e.innerHTML=recoTxt();return}if((screen==="wiz"&&step<=1)||(screen==="wizs"&&(step===0||step===2))){const w=$("#recoWait");if(RECO.etat==="charge"){if(w)w.querySelector("progress").value=RECO.pct;return}render()}}
+function recoMaj(){if(screen==="doublon"&&!dvSel){render();return}if(screen==="reglages"){const e=$("#recoEtat");if(e)e.innerHTML=recoTxt();return}if((screen==="wiz"&&step<=1)||(screen==="wizs"&&(step===0||step===2))){const w=$("#recoWait");if(RECO.etat==="charge"){if(w)w.querySelector("progress").value=RECO.pct;return}render()}}
 async function vecteur(src){const img=await chargerImg(src),c=document.createElement("canvas");c.width=c.height=256;
  const k=256/Math.min(img.width,img.height),w=img.width*k,h=img.height*k,x=c.getContext("2d",{willReadFrequently:true});
  x.imageSmoothingQuality="high";x.drawImage(img,(256-w)/2,(256-h)/2,w,h);const d=x.getImageData(0,0,256,256).data,t=new Float32Array(3*256*256);
@@ -627,7 +660,7 @@ async function analyser(f){
  try{const v0=await vecteur(f.slots[0]),v1=f.slots[1]?await vecteur(f.slots[1]):null,vm=v1?v0.map((a,i)=>(a+v1[i])/2):v0;
   const noms=probas(v0,"nom"),cats={};noms.forEach(o=>cats[o.c]=(cats[o.c]||0)+o.p);
   const map=a=>Object.fromEntries(a.map(o=>[o.v,o.p]));
-  f.reco={cle,cats:Object.entries(cats).sort((a,b)=>b[1]-a[1]),noms:Object.fromEntries(noms.map(o=>[o.c+"|"+o.v,o.p])),mat:map(probas(vm,"matiere")),coul:map(probas(vm,"couleur"))};
+  f.reco={cle,v0,v1,cats:Object.entries(cats).sort((a,b)=>b[1]-a[1]),noms:Object.fromEntries(noms.map(o=>[o.c+"|"+o.v,o.p])),mat:map(probas(vm,"matiere")),coul:map(probas(vm,"couleur"))};
   if(!f.cat&&f.reco.cats[0][1]>=.5){f.cat=f.reco.cats[0][0];f.propose.cat=1}
  }catch(e){RECO.err=String(e&&e.message||e)}
  if(f===cur)recoMaj()}
@@ -687,7 +720,7 @@ function ecranAnnonce(a){
   <button class="big ghost" id="introuvable">Introuvable ou déjà vendu</button>`;
  bar(`<button class="big ghost back" id="bk">Retour</button><button class="big" id="go">Je l'ai trouvé</button>`);
  $("#bk").onclick=()=>{screen="annonces";render()};
- const base=()=>({id:Date.now()+"-"+Math.random().toString(36).slice(2,7),cree:Date.now(),par:nomQui(),equipe:EQUIPE,type:"maj",annonce:x.id,titreActuel:x.titre,envoye:"",photos:[],qual:[],propose:{}});
+ const base=()=>({id:Date.now()+"-"+Math.random().toString(36).slice(2,7),cree:Date.now(),par:nomQui(),...(JOURNEE?{equipe:EQUIPE}:{}),type:"maj",annonce:x.id,titreActuel:x.titre,envoye:"",photos:[],qual:[],propose:{}});
  $("#introuvable").onclick=async()=>{const b=$("#introuvable");if(!b.dataset.c){b.dataset.c=1;b.textContent="Appuyez encore pour confirmer";return}
   await dbPut({...base(),statut:"introuvable",code:x.code||"",cat:x.cat,nom:x.nom,qte:0,unite:x.unite||"pièce"});await load();toast("Noté comme introuvable");screen="annonces";render()};
  $("#go").onclick=()=>{const P={};["cat","nom","matiere","couleur","lieu","etat"].forEach(k=>{if(x[k]&&!x.sur.includes(k))P[k]=1});
@@ -695,6 +728,83 @@ function ecranAnnonce(a){
    unite:x.unite||"pièce",prix:"",note:"",matiere:x.matiere||"",couleur:x.couleur||"",lieu:x.lieu||"",propose:P};
   step=0;screen="wiz";render()};
 }
+
+// ---------- Journée : reconnaître les annonces déjà encodées (Jérôme, 27/11/2026) ----------
+// Beaucoup d'articles ont déjà leur annonce (référence, prix, photos) sans que la référence soit écrite dessus.
+// Après les photos et les mesures, l'app propose les annonces existantes les plus proches : ressemblance de la photo
+// (empreintes MobileCLIP des photos du site, calculées une fois et servies par le site), écart des mesures, catégorie
+// reconnue. Plan B sur le même écran : recherche par mots, référence ou mesures (aussi les annonces sans photo).
+let EMP=null,EMP_ESSAI=0,dvQ="",dvSel="";
+function encVec(v){let m=0;for(const a of v)m=Math.max(m,Math.abs(a));let t="";for(const a of v){const q=Math.round(a/(m||1)*127);t+=String.fromCharCode(q<0?q+256:q)}return btoa(t)}
+function decVec(b){const t=atob(b),v=new Float32Array(t.length);let n=0;for(let i=0;i<t.length;i++){const q=t.charCodeAt(i);v[i]=q>127?q-256:q;n+=v[i]*v[i]}n=Math.sqrt(n)||1;for(let i=0;i<v.length;i++)v[i]/=n;return v}
+async function chargerEmpreintes(){if(EMP&&EMP.size)return EMP;
+ let j=null;try{j=await getSet("empreintes")}catch(e){}
+ if(lieCaisse()&&navigator.onLine&&Date.now()-EMP_ESSAI>60000){EMP_ESSAI=Date.now();
+  try{const r=await Promise.race([appelSite("e_empreintes",{}),new Promise((_,ko)=>setTimeout(()=>ko(new Error("lent")),20000))]);
+   if(r.ok){const k=await r.json();if(k.items&&k.items.length&&(!j||!j.maj||k.maj!==j.maj)){j=k;putSet("empreintes",k).catch(()=>{})}}}catch(e){}}
+ const m=new Map();if(j&&j.items)for(const it of j.items)m.set(it.r,it.p.map(decVec));EMP=m;return m}
+const nbr=v=>parseFloat(String(v??"").replace(",","."))||0;
+const dimsTri=f=>[f.L,f.l,f.h].map(nbr).filter(x=>x>0).sort((a,b)=>b-a);
+function ecartDims(a,b){const A=dimsTri(a),B=dimsTri(b);if(!A.length||!B.length)return null;const n=Math.min(A.length,B.length);let s=0;
+ for(let i=0;i<n;i++)s+=Math.abs(A[i]-B[i])/Math.max(A[i],B[i]);return s/n}
+// Score de 0 à 1 : photo (si l'annonce en a), mesures (à 12 % près en moyenne : très proche), catégorie reconnue.
+function candidats(f){const V=[f.reco&&f.reco.v0,f.reco&&f.reco.v1].filter(Boolean),cp=f.reco?Object.fromEntries(f.reco.cats):{};
+ return ANN.filter(x=>!annFiche(x)).map(x=>{let ph=null;const E=EMP&&EMP.get(x.id);
+  if(E&&V.length){ph=-1;for(const e of E)for(const v of V){let d=0;for(let i=0;i<e.length;i++)d+=v[i]*e[i];if(d>ph)ph=d}}
+  const dd=f.sansDim?null:ecartDims(f,x),sd=dd==null?.4:Math.exp(-dd/.12),sc=cp[x.cat]||0,sp=ph==null?null:Math.max(0,Math.min(1,(ph-.5)/.4));
+  return {x,ph,dd,score:sp==null?.6*sd+.25*sc:.55*sp+.3*sd+.15*sc}}).sort((a,b)=>b.score-a.score)}
+function chercherAnnonces(q){const mots=q.toLowerCase().split(/[\s,×x*]+/).filter(Boolean);
+ return ANN.filter(x=>!annFiche(x)).filter(x=>{const t=(x.code+" "+x.titre+" "+x.nom+" "+label(x.cat)+" "+[x.L,x.l,x.h].join(" ")).toLowerCase();
+  return mots.every(m=>t.includes(m)||(/^\d/.test(m)&&dimsTri(x).some(d=>Math.abs(d-nbr(m))<=Math.max(1,nbr(m)*.05))))}).slice(0,30).map(x=>({x}))}
+const dimsAnn=x=>[x.L,x.l,x.h].some(Boolean)?[x.L||"?",x.l||"?",x.h||"?"].join(" × ")+" cm":"mesures inconnues";
+function ecranDoublon(a){
+ if(!ANN){a.innerHTML='<p class="hint">Chargement des annonces…</p>';bar('');chargerAnnonces().then(render);return}
+ if(!EMP){a.innerHTML='<p class="hint">Chargement des photos du stock…</p>';bar('');chargerEmpreintes().then(render);return}
+ const choisir=x=>{const k=cur,n=Math.max(1,parseInt(k.qte)||1),autre=x.unite&&x.unite!=="pièce";
+  cur={id:k.id,cree:k.cree,par:k.par,equipe:k.equipe,slots:k.slots,orig:k.orig,amel:k.amel,qual:k.qual,fait:k.fait,enCours:k.enCours,reco:k.reco,
+   type:"maj",annonce:x.id,titreActuel:x.titre,statut:"trouvee",titreBase:x.titre,code:x.code||"",codeNouveau:!x.code,cat:x.cat,nom:x.nom||x.titre||"",
+   etat:x.etat||"Bon état",prov:"Inventaire",L:k.sansDim?x.L||"":k.L,l:k.sansDim?x.l||"":k.l,h:k.sansDim?x.h||"":k.h,sansDim:k.sansDim,qte:n,unite:"pièce",
+   note:autre?`Compté en pièces à la journée d'encodage (annonce en ${x.unite}).`:"",prix:"",matiere:x.matiere||"",couleur:x.couleur||"",lieu:x.lieu||"",propose:{},envoye:"",photos:[],dejaVu:x.id};
+  dvSel="";dvQ="";step=S_STEPS.length-1;screen="wizs";render()};
+ if(dvSel){const x=ANN.find(y=>y.id===dvSel);if(!x){dvSel="";return render()}
+  a.innerHTML=`<div class="top"><span class="brand">Déjà encodé ?</span><span class="code">${esc(x.code||"sans réf.")}</span></div>
+   <h1>${esc(x.titre||x.nom||"(sans titre)")}</h1>
+   <div class="photos" style="margin-top:12px"><div class="ph"><img src="${cur.slots[0]}" alt="Votre photo"></div>${x.photos.slice(0,2).map(p=>`<div class="ph"><img src="${IMG_SITE+p}" alt="Photo de l'annonce"></div>`).join("")}</div>
+   <p class="hint">À gauche votre photo, à droite celle de l'annonce.</p>
+   <div class="card recap"><dl><dt>Mesures de l'annonce</dt><dd>${esc(dimsAnn(x))}</dd><dt>Vos mesures</dt><dd>${cur.sansDim?"non pertinentes":esc(dimTxt(cur)||"?")}</dd><dt>Stock annoncé</dt><dd>${esc(x.stock||"?")} ${esc(x.unite||"")}</dd></dl></div>
+   <p class="hint">C'est le même article ? Aucune nouvelle fiche ne sera créée : l'annonce existante est confirmée avec vos photos et vos pièces comptées.</p>`;
+  bar(`<button class="big ghost back" id="non">Non</button><button class="big vif" id="oui">Oui, c'est celle-ci</button>`);
+  $("#non").onclick=()=>{dvSel="";render()};$("#oui").onclick=()=>choisir(x);return}
+ const att=!cur.reco&&RECO.etat!=="erreur"&&recoOn;if(att)analyser(cur);
+ const q=dvQ.trim(),L=q?chercherAnnonces(q):candidats(cur).slice(0,5),sansEmp=!EMP.size;
+ const row=({x,ph,dd})=>`<button class="item" data-dv="${esc(x.id)}"><div class="thumb">${x.photos[0]?`<img src="${IMG_SITE+x.photos[0]}" alt="" loading="lazy">`:esc(x.cat)}</div>
+  <div><div class="n">${esc(x.titre||x.nom||"(sans titre)")}</div><div class="d"><span class="code">${esc(x.code||"sans réf.")}</span> ${esc(dimsAnn(x))}</div>
+  ${ph!=null&&ph>.85?`<span class="pill ok">photo très proche</span> `:""}${dd!=null&&dd<.05?`<span class="pill ok">mêmes mesures</span>`:""}${!x.photos.length?`<span class="pill">pas de photo sur le site</span>`:""}</div></button>`;
+ a.innerHTML=`<div class="top"><span class="brand">Déjà encodé ?</span><button class="chip" id="cancel">Annuler</button></div>
+  <h1>Cet article a peut-être déjà une annonce</h1>
+  <p class="hint">${q?"Résultats de la recherche.":att?"Comparaison avec les photos du stock…":"Les annonces existantes les plus proches de votre photo et de vos mesures."} Touchez-en une pour comparer.</p>
+  ${sansEmp&&!q?`<div class="warn">Les photos du stock ne sont pas encore prêtes : seules les mesures et la catégorie servent à comparer. Cherchez aussi par mots.</div>`:""}
+  <input class="t" id="dvQ" type="search" placeholder="Chercher : évier blanc, PO12, 69 56…" value="${esc(dvQ)}" style="margin:6px 0 10px">
+  <div class="list">${L.length?L.map(row).join(""):`<p class="hint">Aucune annonce ne correspond.</p>`}</div>`;
+ bar(`<button class="big ghost back" id="bk">Retour</button><button class="big vif" id="nouveau">Aucune : c'est nouveau</button>`);
+ $("#cancel").onclick=()=>{dvQ="";screen="home";oublierBrouillon();render()};
+ $("#bk").onclick=()=>{dvQ="";screen="wizs";step=1;render()};
+ $("#nouveau").onclick=()=>{dvQ="";cur.dejaVu="non";screen="wizs";step=2;render()};
+ const i=$("#dvQ");let t=0;i.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{dvQ=i.value;render();const j=$("#dvQ");j.focus();j.setSelectionRange(j.value.length,j.value.length)},350)};
+ a.querySelectorAll("[data-dv]").forEach(b=>b.onclick=()=>{dvSel=b.dataset.dv;render();scrollTo(0,0)})}
+// Préparation, une fois avant la journée (sur un ordinateur, avec la clé de la caisse) : empreinte de chaque photo
+// des annonces existantes, déposée sur le site. Les téléphones la reçoivent ensuite d'eux-mêmes.
+async function preparerEmpreintes(cle,maj){await chargerAnnonces();recoCharger();await RECO.wait;if(RECO.etat!=="pret")throw new Error("la reconnaissance photo ne se charge pas");
+ const L=ANN.filter(x=>x.photos.length),items=[];let n=0,ko=0;
+ const site=(a,get,corps)=>{const u=new URL(apiSite());u.searchParams.set("a",a);Object.entries(get).forEach(([k,v])=>u.searchParams.set(k,v));return fetch(u,{method:"POST",cache:"no-store",headers:{"X-Cle-Caisse":cle},body:corps??""})};
+ const t=await site("e_test",{});if(t.status===403)throw new Error("clé refusée");
+ for(const x of L){const p=[];for(const u of x.photos.slice(0,3)){try{const r=await site("e_vignette",{u});if(!r.ok)throw 0;const url=URL.createObjectURL(await r.blob());
+   try{p.push(encVec(await vecteur(url)))}finally{URL.revokeObjectURL(url)}}catch(e){ko++}}
+  if(p.length)items.push({r:x.id,p});maj(`${++n} / ${L.length} annonces (${ko} photo${ko>1?"s":""} manquante${ko>1?"s":""})`)}
+ if(!items.length)throw new Error("aucune photo n'a pu être lue depuis la-pile.be");
+ const corps=JSON.stringify({modele:"mobileclip_s0",maj:new Date().toISOString(),items}),r=await site("e_empreintes",{},corps);
+ if(!r.ok)throw new Error(r.status===403?"clé refusée":"le site refuse l'envoi ("+r.status+")");
+ await putSet("empreintes",JSON.parse(corps));EMP=null;return {n:items.length,ko,total:L.length}}
 
 // ---------- Assistant ----------
 const STEPS=["Photos","Catégorie","Quoi ?","Mesures","Vérifier"];
@@ -772,6 +882,8 @@ function wiz(a){
 // ---------- Parcours simplifié de Saïd ----------
 // Photos (revues une à une), mesures et quantité, catégorie reconnue, nom proposé, état et provenance, puis vérification.
 const S_STEPS=["Photos","Mesures","Catégorie","Nom","État","Vérifier"];
+// Journée : pas de page État / provenance (toujours « Bon état », provenance « Inventaire ») : l'étape 4 est sautée.
+const S_SAUT=s=>JOURNEE&&s===4;
 const S_SLOTS=[{t:"1. Vue d'ensemble",d:"Tout l'objet, de face, sur un fond dégagé.",i:"ens",req:1},{t:"2. De près",d:"La matière et les défauts.",i:"pres"}];
 const S_ETATS=["Neuf (emballé)","Bon état","Mauvais état"];
 // Libellés de Saïd → valeur enregistrée (la même que dans l'app d'Audrey)
@@ -784,8 +896,9 @@ function nomParlant(base){const r=cur.reco,c=MAT_NOM[base];let m="";
 function wizSaid(a){
  if(!cur.slots){cur.slots=[0,1].map(i=>cur.photos[i]||null).concat(cur.photos.slice(2));cur.propose=cur.propose||{};cur.qual=cur.qual||[]}
  const last=S_STEPS.length-1;
- const head=`<div class="top"><span class="brand">Étape ${step+1} sur ${S_STEPS.length}</span><button class="chip" id="cancel">Annuler</button></div>
-  <div class="steps">${S_STEPS.map((_,i)=>`<i class="${i<=step?"on":""}"></i>`).join("")}</div>`;
+ const vis=S_STEPS.filter((_,i)=>!S_SAUT(i)),pos=step-(JOURNEE&&step>4?1:0);
+ const head=`<div class="top"><span class="brand">Étape ${pos+1} sur ${vis.length}</span><button class="chip" id="cancel">Annuler</button></div>
+  <div class="steps">${vis.map((_,i)=>`<i class="${i<=pos?"on":""}"></i>`).join("")}</div>`;
  let body="",ok=true,barre=null;
  if(step===0&&cur.revoir!=null&&cur.slots[cur.revoir]){const i=cur.revoir;
   const o=(cur.orig||[])[i],am=(cur.amel||[])[i];
@@ -822,27 +935,30 @@ function wizSaid(a){
  } else {
   attribuerCode(cur);proposerDetails();
   const ph=cur.slots.filter(Boolean),prov=(S_PROV.find(x=>x[1]===cur.prov)||[cur.prov])[0];
-  body=`<h2>Tout est juste ?</h2><p class="hint">Touchez « Retour » pour corriger.</p>
+  body=`<h2>Tout est juste ?</h2><p class="hint">${cur.type==="maj"?`<b>Annonce déjà en ligne</b> (${esc(cur.titreActuel||"")}) : elle sera confirmée, pas recréée. `:""}Touchez « Retour » pour corriger.</p>
    <div class="photos">${ph.map(p=>`<div class="ph"><img src="${p}" alt=""></div>`).join("")}</div>
    <div class="card recap"><dl><dt>Nom</dt><dd>${esc(cur.nom)}</dd><dt>Catégorie</dt><dd>${esc(label(cur.cat))}</dd>
    ${dimTxt(cur)?`<dt>Mesures</dt><dd>${dimTxt(cur)}</dd>`:""}<dt>Quantité</dt><dd>${pieces(cur)}</dd>
-   <dt>État</dt><dd>${esc(cur.etat)}</dd><dt>Provenance</dt><dd>${esc(prov)}</dd></dl></div>
-   <div class="hint" style="margin-top:12px">${blocCode("Écrivez "," sur le matériau (craie, scotch ou étiquette).")}</div>
+   ${JOURNEE?"":`<dt>État</dt><dd>${esc(cur.etat)}</dd><dt>Provenance</dt><dd>${esc(prov)}</dd>`}</dl></div>
+   <div class="hint" style="margin-top:12px${JOURNEE?";font-size:22px;color:var(--ink)":""}">${blocCode(JOURNEE?"Référence : ":"Écrivez ",JOURNEE?"":" sur le matériau (craie, scotch ou étiquette).")}</div>
    <label class="f" for="note">Commentaire (facultatif)</label><textarea class="t" id="note" rows="3" style="resize:vertical" placeholder="marque, défaut, remarque…">${esc(cur.note)}</textarea>`;
  }
  a.innerHTML=head+body;
  bar(barre??((step>0?`<button class="big ghost back" id="prev">Retour</button>`:"")+`<button class="big vif" id="next" ${ok?"":"disabled"}>${step===last?"Enregistrer":"Suivant"}</button>`));
  $("#cancel").onclick=()=>{screen="home";oublierBrouillon();render()};
- if($("#prev"))$("#prev").onclick=()=>{step--;render()};
+ if($("#prev"))$("#prev").onclick=()=>{if(cur.type==="maj"&&cur.dejaVu){const k=cur;screen="doublon";dvSel=k.annonce;
+   cur={...nouvelleFiche(k.par),id:k.id,cree:k.cree,slots:k.slots,orig:k.orig,amel:k.amel,qual:k.qual,fait:k.fait,enCours:k.enCours,reco:k.reco,L:k.sansDim?"":k.L,l:k.sansDim?"":k.l,h:k.sansDim?"":k.h,sansDim:k.sansDim,qte:k.qte};render();return}
+  step--;if(S_SAUT(step))step--;render()};
  if($("#reprendre")){$("#reprendre").onclick=()=>{slotCible=cur.revoir;$("#cam").click()};$("#valide").onclick=()=>{cur.revoir=null;render()}}
- if($("#next"))$("#next").onclick=async()=>{trierDims(cur);if(step<last){step++;render()}else{if(resEnCours){$("#next").disabled=true;await resEnCours}cur.qte=Math.max(1,parseInt(cur.qte)||1);if(cur.type!=="maj")cur.unite="pièce";
-  cur.photos=cur.slots.filter(Boolean);const f=sansBrouillonPhotos(cur);delete f.revoir;delete f.reco;await dbPut(f);oublierBrouillon();await load();toast(f.codeProv?"Matériau enregistré (référence à confirmer)":"Matériau enregistré : "+f.code);setTimeout(envoiAuto,300);screen="home";render()}};
+ if($("#next"))$("#next").onclick=async()=>{trierDims(cur);if(JOURNEE&&step===1&&!cur.dejaVu&&cur.type!=="maj"){dvSel="";screen="doublon";render();return}
+  if(step<last){step++;if(S_SAUT(step))step++;render()}else{if(resEnCours){$("#next").disabled=true;await resEnCours}cur.qte=Math.max(1,parseInt(cur.qte)||1);if(cur.type!=="maj")cur.unite="pièce";
+  cur.photos=cur.slots.filter(Boolean);const f=sansBrouillonPhotos(cur);delete f.revoir;delete f.reco;await dbPut(f);oublierBrouillon();await load();if(!JOURNEE)toast(f.codeProv?"Matériau enregistré (référence à confirmer)":"Matériau enregistré : "+f.code);setTimeout(envoiAuto,300);if(JOURNEE){openId=f.id;screen="reference"}else screen="home";render()}};
  const bind=k=>{const el=$("#"+k);if(el)el.oninput=()=>{cur[k]=el.value;if("Llhqte".includes(k)&&$("#next"))$("#next").disabled=!mesuresOk(cur);if(k==="nom")$("#next").disabled=!el.value.trim()}};
  ["nom","L","l","h","qte","note"].forEach(bind);
  photoClics(a);
  a.querySelectorAll("[data-voir]").forEach(b=>b.onclick=()=>{cur.revoir=+b.dataset.voir;render()});
  a.querySelectorAll("[data-unit]").forEach(b=>b.onclick=()=>{cur.unite=b.dataset.unit;render()});
- a.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{if(cur.cat!==b.dataset.cat){cur.cat=b.dataset.cat;cur.nom="";cur.code=""}step++;render()});
+ a.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{if(cur.cat!==b.dataset.cat){cur.cat=b.dataset.cat;cur.nom="";cur.code=""}step++;if(S_SAUT(step))step++;render()});
  a.querySelectorAll("[data-nom]").forEach(b=>b.onclick=()=>{trierDims(cur);cur.nom=nomParlant(b.dataset.nom);render()});
  a.querySelectorAll("[data-etats]").forEach(b=>b.onclick=()=>{cur.etat=b.dataset.etats;render()});
  a.querySelectorAll("[data-provs]").forEach(b=>b.onclick=()=>{cur.prov=b.dataset.provs;render()});

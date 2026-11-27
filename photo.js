@@ -17,7 +17,7 @@ window.PhotoOpti = (() => {
     if (window.ort) return Promise.resolve(window.ort);
     return ortAttente ??= new Promise((ok, ko) => {
       const s = document.createElement("script"); s.src = "essai/vendor/ort.wasm.min.js";
-      s.onload = () => { window.ort.env.wasm.numThreads = 1; window.ort.env.wasm.wasmPaths = new URL("essai/vendor/", location.href).href; ok(window.ort) };
+      s.onload = () => { window.ort.env.wasm.numThreads = 1; window.ort.env.wasm.wasmPaths = new URL("essai/vendor/", document.baseURI).href; ok(window.ort) };
       s.onerror = () => { ortAttente = null; ko(new Error("moteur")) }; document.head.appendChild(s);
     });
   }

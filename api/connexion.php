@@ -3,7 +3,7 @@
 // Le .htaccess de ces dossiers renvoie ici tant que le cookie comptoir_acces n'a pas la bonne valeur.
 $CFG = is_file(__DIR__ . '/config.php') ? require __DIR__ . '/config.php' : [];
 $retour = $_GET['retour'] ?? $_POST['retour'] ?? '/caisse/';
-if (!in_array($retour, ['/caisse/', '/encodage/'], true)) $retour = '/caisse/';
+if (!in_array($retour, ['/caisse/', '/encodage/', '/encodage/journee/'], true)) $retour = '/caisse/';
 $erreur = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($CFG['acces_jeton'])) {
   $mdp = trim($_POST['mdp'] ?? '');
@@ -31,7 +31,7 @@ button{margin-top:14px;width:100%;font-size:1.1rem;font-weight:700;padding:12px;
 </style></head><body>
 <form method="post">
   <h1>Comptoir des Matériaux</h1>
-  <p><?= $retour === '/encodage/' ? "App d'encodage" : 'Caisse' ?> : réservé à l'équipe.</p>
+  <p><?= $retour === '/encodage/journee/' ? "Journée d'encodage" : ($retour === '/encodage/' ? "App d'encodage" : 'Caisse') ?> : réservé à l'équipe.</p>
   <input type="hidden" name="retour" value="<?= htmlspecialchars($retour) ?>">
   <input type="hidden" name="h" id="h">
   <script>document.getElementById('h').value = location.hash.slice(1)</script>

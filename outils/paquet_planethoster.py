@@ -77,6 +77,10 @@ with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED) as z:
     ajouter(z, os.path.join(racine, 'caisse'), 'caisse')
     z.writestr('caisse/.htaccess', protege('caisse'))
     z.writestr('encodage/.htaccess', protege('encodage'))
+    # App de la journée d'encodage : même code, son propre lien (/encodage/journee/), ses fiches à part.
+    z.writestr('encodage/journee/.htaccess', protege('encodage/journee'))
+    for f in ['index.html', 'manifest.webmanifest']:
+        ajouter(z, os.path.join(racine, 'journee', f), 'encodage/journee/' + f)
     for f in ['index.html', 'photo.js', 'editeur.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']:
         ajouter(z, os.path.join(racine, f), 'encodage/' + f)
     for f in ['poids.js', 'annonces.json', 'vendor', 'modeles']:

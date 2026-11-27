@@ -408,6 +408,56 @@ switch ($a) {
     ftruncate($h, 0); rewind($h); fwrite($h, json_encode($d)); fflush($h); flock($h, LOCK_UN); fclose($h);
     rep(['prefixe' => $p, 'de' => $k + 1, 'a' => $k + $n]);
 
+  // ——— Reconnaître les annonces déjà encodées (journée d'encodage, Jérôme 27/11/2026) ———
+  // Photo d'une annonce existante du site la-pile.be, servie depuis le site du Comptoir (même origine : l'app peut la lire
+  // pour en calculer l'empreinte). Seulement les images de la galerie la-pile.be, gardées en cache.
+  case 'e_vignette':
+    encodage();
+    $u = (string)($_GET['u'] ?? '');
+    if (!preg_match('~^/sites/lapile/gallery_images/(?:thumbs/)?([A-Za-z0-9_-]{1,64})\.(jpe?g|png|webp)$~i', $u, $m)) err('Image non permise.');
+    $dos = __DIR__ . '/donnees/vignettes';
+    if (!is_dir($dos) && !mkdir($dos, 0750, true)) err('Dossier impossible à créer.', 500);
+    $f = $dos . '/' . $m[1] . '.' . strtolower($m[2]);
+    if (!is_file($f)) {
+      $ctx = stream_context_create(['http' => ['timeout' => 15, 'user_agent' => 'Comptoir-des-Materiaux']]);
+      $b = '';
+      foreach (['/sites/lapile/gallery_images/thumbs/', '/sites/lapile/gallery_images/'] as $base) {
+        $url = 'https://www.la-pile.be' . $base . $m[1] . '.' . $m[2];
+        if (function_exists('curl_init')) {
+          $c = curl_init($url);
+          curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_FOLLOWLOCATION => true, CURLOPT_USERAGENT => 'Comptoir-des-Materiaux']);
+          $b = (string)curl_exec($c); if (curl_getinfo($c, CURLINFO_HTTP_CODE) !== 200) $b = ''; curl_close($c);
+        } else $b = (string)@file_get_contents($url, false, $ctx);
+        if (strlen($b) > 500 && @getimagesizefromstring($b)) break;
+        $b = '';
+      }
+      if ($b === '') err('Image introuvable sur la-pile.be.', 404);
+      file_put_contents($f, $b, LOCK_EX);
+    }
+    header('Content-Type: ' . (str_ends_with($f, 'png') ? 'image/png' : (str_ends_with($f, 'webp') ? 'image/webp' : 'image/jpeg')));
+    header('Cache-Control: private, max-age=604800');
+    readfile($f);
+    exit;
+
+  // Empreintes des photos des annonces existantes : lues par les téléphones (clé d'encodage),
+  // déposées une fois par la caisse (clé de la caisse seulement).
+  case 'e_empreintes':
+    $f = dossier_fichiers() . '/empreintes.json';
+    $t = $_SERVER['REQUEST_METHOD'] === 'POST' ? (string)file_get_contents('php://input') : '';
+    if ($t !== '') {
+      caisse();
+      $j = json_decode($t, true);
+      if (!is_array($j) || !isset($j['items']) || !is_array($j['items'])) err('Empreintes invalides.');
+      if (!is_dir(dossier_fichiers()) && !mkdir(dossier_fichiers(), 0750, true)) err('Dossier impossible à créer.', 500);
+      if (file_put_contents($f, $t, LOCK_EX) === false) err('Écriture impossible.', 500);
+      rep(['ok' => true, 'n' => count($j['items'])]);
+    }
+    encodage();
+    header('Content-Type: application/json; charset=utf-8');
+    if (!is_file($f)) { echo '{"items":[]}'; exit; }
+    readfile($f);
+    exit;
+
   default:
     err('Action inconnue.', 404);
 }
