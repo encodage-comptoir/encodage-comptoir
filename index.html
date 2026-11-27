@@ -138,9 +138,10 @@ body.said .steps i.on{background:#ffd800}
 <div class="toast" id="toast" hidden></div>
 <script src="essai/poids.js"></script>
 <script src="photo.js"></script>
+<script src="editeur.js"></script>
 <script>
 "use strict";
-const VERSION="9.2 (équipes et numéros d'ordre pour les étiquettes)";
+const VERSION="9.3 (retouche des photos dans l'app)";
 // ---------- Données de référence ----------
 // Préfixes et catégories : les noms doivent être identiques aux catégories du back-office Impulsion (vérifiés le 14/10/2026).
 const CATS=[
@@ -706,7 +707,7 @@ function wiz(a){
  if(step===0){
   const card=(s,i)=>{const p=cur.slots[i];return `<div class="slot ${s.req&&!p?"req":""}"><div class="pic">${p?`<img src="${p}" alt="${esc(s.t)}">`:ICO[s.i]}</div>
    <div><h3>${s.t}</h3><p>${s.d}</p>${photoInfo(i)}
-   <div class="act">${p?`<button data-shot="${i}">Reprendre</button><button data-gal="${i}">Galerie</button>${boutonOrig(i)}<button data-rm="${i}">Retirer</button>`:`<button class="go" data-shot="${i}">Prendre la photo</button><button data-gal="${i}">Galerie</button>`}</div></div></div>`};
+   <div class="act">${p?`<button data-edit="${i}">Retoucher</button><button data-shot="${i}">Reprendre</button><button data-gal="${i}">Galerie</button>${boutonOrig(i)}<button data-rm="${i}">Retirer</button>`:`<button class="go" data-shot="${i}">Prendre la photo</button><button data-gal="${i}">Galerie</button>`}</div></div></div>`};
   body=`<h2>Deux photos, toujours les mêmes</h2><p class="hint" style="margin-bottom:6px">La première suffit pour continuer. L'app propose ensuite la catégorie et le nom.</p>${TIPS}
    ${SLOTS.map(card).join("")}${cartePlus(2)}`;
   ok=!!cur.slots[0];
@@ -789,7 +790,7 @@ function wizSaid(a){
  if(step===0&&cur.revoir!=null&&cur.slots[cur.revoir]){const i=cur.revoir;
   const o=(cur.orig||[])[i],am=(cur.amel||[])[i];
   body=`<h2>La photo est bonne ?</h2><img class="revoir" src="${cur.slots[i]}" alt="Photo ${i+1}">
-   ${o&&am?`<div class="avap"><button class="chip ${cur.slots[i]===am?"sel":""}" data-choix="${i}" data-v="a">Améliorée</button><button class="chip ${cur.slots[i]===o?"sel":""}" data-choix="${i}" data-v="o">D'origine</button></div>`:""}${photoInfo(i)}`;
+   <div class="avap">${o&&am?`<button class="chip ${cur.slots[i]===am?"sel":""}" data-choix="${i}" data-v="a">Améliorée</button><button class="chip ${cur.slots[i]===o?"sel":""}" data-choix="${i}" data-v="o">D'origine</button>`:""}<button class="chip" data-edit="${i}">Retoucher</button></div>${photoInfo(i)}`;
   barre=`<button class="big ghost" id="reprendre" style="flex:1">Reprendre</button><button class="big vif" id="valide" style="flex:1;font-size:40px" aria-label="Valider la photo">✓</button>`;
  } else if(step===0){
   const card=(s,i)=>{const p=cur.slots[i];return `<div class="slot ${s.req&&!p?"req":""}">${p?`<button class="pic" data-voir="${i}" style="border:0;padding:0"><img src="${p}" alt="${esc(s.t)}"></button>`:`<div class="pic">${ICO[s.i]}</div>`}
@@ -927,6 +928,9 @@ function photoClics(a){
  a.querySelectorAll("[data-gal]").forEach(b=>b.onclick=()=>{slotCible=+b.dataset.gal;$("#gal").click()});
  a.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{retirerPhoto(+b.dataset.rm);render()});
  a.querySelectorAll("[data-orig]").forEach(b=>b.onclick=()=>{const i=+b.dataset.orig;cur.slots[i]=cur.slots[i]===cur.amel[i]?cur.orig[i]:cur.amel[i];if(i<2){cur.reco=null;analyser(cur)}render()});
+ a.querySelectorAll("[data-edit]").forEach(b=>b.onclick=async()=>{const i=+b.dataset.edit,f=cur;assurerPhotos(f);const avant=f.slots[i];if(!avant||f.enCours[i])return;
+  const o=f.orig[i]||avant,am=f.amel[i]||(avant!==o?avant:"");const r=await Editeur.ouvrir({orig:o,amel:am});if(!r||f!==cur)return;
+  f.orig[i]=o;f.amel[i]=r;f.slots[i]=r;f.fait[i]="Retouchée à la main (l'originale reste disponible).";if(i<2){f.reco=null;analyser(f)}garderBrouillon();render()});
  a.querySelectorAll("[data-choix]").forEach(b=>b.onclick=()=>{const i=+b.dataset.choix,v=b.dataset.v==="o"?cur.orig[i]:cur.amel[i];if(v&&v!==cur.slots[i]){cur.slots[i]=v;if(i<2){cur.reco=null;analyser(cur)}}render()})}
 (async()=>{
  try{await openDb();await load();
