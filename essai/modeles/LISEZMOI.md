@@ -7,3 +7,8 @@
 - Le moteur `vendor/ort.wasm.min.js` est onnxruntime-web 1.20.1 (Microsoft, licence MIT).
 
 Tout tourne dans le navigateur du téléphone : aucune photo n'est envoyée sur internet.
+
+# Amélioration des photos
+
+- `u2netp.onnx` : U²-Net « p » (Qin et al., https://github.com/xuebinqin/U-2-Net, licence Apache 2.0), version ONNX de rembg.
+  4,5 Mo. Trouve l'objet principal de la photo (détourage) pour recadrer et adoucir le fond (`photo.js` à la racine).

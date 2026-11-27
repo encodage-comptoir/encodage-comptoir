@@ -67,6 +67,27 @@ function caisse(): void {
   $c = $_SERVER['HTTP_X_CLE_CAISSE'] ?? '';
   if (strlen($CFG['cle_caisse']) < 20 || str_starts_with($CFG['cle_caisse'], 'à-remplacer') || !hash_equals($CFG['cle_caisse'], $c)) { usleep(500000); err('Clé de la caisse refusée.', 403); }
 }
+// Clé d'encodage : donnée aux téléphones (journée d'encodage, bénévoles). Elle se déduit de la clé de la caisse,
+// rien à ajouter dans config.php. Elle permet seulement de déposer des envois et de réserver des références,
+// jamais de lire la caisse ni d'écraser un fichier.
+function cle_encodage(): string { global $CFG; return 'enc-' . substr(hash_hmac('sha256', 'encodage', (string)$CFG['cle_caisse']), 0, 24); }
+function role_cle(): string {
+  global $CFG;
+  $c = $_SERVER['HTTP_X_CLE_CAISSE'] ?? '';
+  if (strlen($CFG['cle_caisse']) < 20 || str_starts_with($CFG['cle_caisse'], 'à-remplacer') || $c === '') return '';
+  if (hash_equals($CFG['cle_caisse'], $c)) return 'caisse';
+  if (hash_equals(cle_encodage(), $c)) return 'encodage';
+  return '';
+}
+function encodage(): string { $r = role_cle(); if ($r === '') { usleep(500000); err('Clé refusée.', 403); } return $r; }
+// Plus grand numéro déjà pris pour un préfixe dans le stock publié par la caisse (stock.json du site).
+function max_stock(string $p): int {
+  global $CFG; static $j;
+  $j ??= json_decode((string)@file_get_contents(__DIR__ . '/' . $CFG['dossier_site'] . '/stock.json'), true) ?: [];
+  $k = 0;
+  foreach ($j['articles'] ?? [] as $a) if (preg_match('~^' . $p . '(\d{1,5})$~', (string)($a['r'] ?? ''), $m)) $k = max($k, (int)$m[1]);
+  return $k;
+}
 function outil_public(array $o): array {
   $o['photos'] = json_decode($o['photos'] ?: '[]', true) ?: [];
   foreach (['prix_jour', 'prix_we', 'prix_periode', 'caution'] as $k) $o[$k] = $o[$k] === null ? null : (float)$o[$k];
@@ -355,14 +376,37 @@ switch ($a) {
     readfile($f); exit;
 
   case 'c_ecrire':
-    caisse();
+    // Les téléphones (clé d'encodage) ne peuvent que déposer un nouvel envoi, sans jamais écraser.
+    if (str_starts_with((string)($_GET['chemin'] ?? ''), 'envois/')) $role = encodage(); else { caisse(); $role = 'caisse'; }
     $c = chemin_fichier();
     $t = file_get_contents('php://input');
     if (!is_array(json_decode($t, true))) err('JSON invalide.');
     $f = dossier_fichiers() . '/' . $c;
+    if ($role === 'encodage' && is_file($f)) err('Un envoi porte déjà ce nom.', 409);
     if (!is_dir(dirname($f)) && !mkdir(dirname($f), 0750, true)) err('Dossier impossible à créer.', 500);
     if (file_put_contents($f, $t, LOCK_EX) === false) err('Écriture impossible.', 500);
     rep(['ok' => true, 'content' => ['sha' => md5($t)]]);
+
+  // ——— App d'encodage : plusieurs téléphones en même temps (journée d'encodage) ———
+  case 'e_test':
+    rep(['ok' => true, 'role' => encodage()]);
+
+  // Réserve des numéros de référence pour un préfixe (BOI, SA…) : deux téléphones ne reçoivent jamais le même.
+  // min = le plus grand numéro que le téléphone connaît déjà (ses fiches pas encore envoyées).
+  case 'e_ref':
+    encodage();
+    $p = strtoupper((string)($_GET['p'] ?? ''));
+    if (!preg_match('~^[A-Z]{1,8}$~', $p)) err('Préfixe invalide.');
+    $n = max(1, min(20, (int)($_GET['n'] ?? 1)));
+    $min = max(0, min(99999, (int)($_GET['min'] ?? 0)));
+    if (!is_dir(dossier_fichiers()) && !mkdir(dossier_fichiers(), 0750, true)) err('Dossier impossible à créer.', 500);
+    $h = fopen(dossier_fichiers() . '/references.json', 'c+');
+    if (!$h || !flock($h, LOCK_EX)) err('Compteur indisponible.', 500);
+    $d = json_decode(stream_get_contents($h) ?: '{}', true) ?: [];
+    $k = max((int)($d[$p] ?? 0), $min, max_stock($p));
+    $d[$p] = $k + $n;
+    ftruncate($h, 0); rewind($h); fwrite($h, json_encode($d)); fflush($h); flock($h, LOCK_UN); fclose($h);
+    rep(['prefixe' => $p, 'de' => $k + 1, 'a' => $k + $n]);
 
   default:
     err('Action inconnue.', 404);

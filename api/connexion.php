@@ -9,7 +9,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($CFG['acces_jeton'])) {
   $mdp = trim($_POST['mdp'] ?? '');
   if (hash_equals($CFG['acces_hash'], hash('sha256', $CFG['acces_sel'] . $mdp))) {
     setcookie('comptoir_acces', $CFG['acces_jeton'], ['expires' => time() + 400 * 86400, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
-    header('Location: ' . $retour);
+    // Lien ou QR code de la journée d'encodage (…/encodage/#cle=…) : on garde la fin du lien après le mot de passe.
+    $h = preg_replace('~[^A-Za-z0-9=_&-]~', '', (string)($_POST['h'] ?? ''));
+    header('Location: ' . $retour . ($h !== '' ? '#' . $h : ''));
     exit;
   }
   sleep(2);
@@ -31,6 +33,8 @@ button{margin-top:14px;width:100%;font-size:1.1rem;font-weight:700;padding:12px;
   <h1>Comptoir des Matériaux</h1>
   <p><?= $retour === '/encodage/' ? "App d'encodage" : 'Caisse' ?> : réservé à l'équipe.</p>
   <input type="hidden" name="retour" value="<?= htmlspecialchars($retour) ?>">
+  <input type="hidden" name="h" id="h">
+  <script>document.getElementById('h').value = location.hash.slice(1)</script>
   <input type="password" name="mdp" placeholder="Mot de passe" autocomplete="current-password" autofocus required>
   <?= $erreur ? '<p class="err">' . $erreur . '</p>' : '' ?>
   <button>Entrer</button>

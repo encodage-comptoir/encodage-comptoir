@@ -77,7 +77,7 @@ with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED) as z:
     ajouter(z, os.path.join(racine, 'caisse'), 'caisse')
     z.writestr('caisse/.htaccess', protege('caisse'))
     z.writestr('encodage/.htaccess', protege('encodage'))
-    for f in ['index.html', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']:
+    for f in ['index.html', 'photo.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']:
         ajouter(z, os.path.join(racine, f), 'encodage/' + f)
     for f in ['poids.js', 'annonces.json', 'vendor', 'modeles']:
         ajouter(z, os.path.join(racine, 'essai', f), 'encodage/essai/' + f)
