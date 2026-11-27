@@ -1,6 +1,6 @@
 "use strict";
 // Caisse & stock du Comptoir des Matériaux. Tout est gardé sur l'appareil (IndexedDB) ; rien n'est écrit dans Impulsion.
-const VERSION="4.9 (supprimer des annonces, corbeille, logo du Comptoir)";
+const VERSION="5.0 (fiches reçues complétées : nom, prix proposé, % du neuf, description, CO₂)";
 const CATS=[["SA","Sanitaire"],["PA","Parois de douche"],["CH","Châssis"],["PO","Portes"],["CAR","Carrelage"],["GRO","Gros œuvre"],["RA","Chauffage"],
  ["ELEC","Électricité"],["LUM","Luminaires"],["BOI","Bois"],["PAR","Parquet & bardage"],["LAM","Lambris"],["TOI","Toiture"],["ISO","Isolant"],
  ["Q","Quincaillerie"],["OUT","Outillage"],["ELECTRO","Électroménager"],["DIV","Divers"]];
@@ -80,7 +80,9 @@ function ajouterFiches(fiches,source){let n=0;
   const a=parRef(r);if(a){if(empl&&!a.e)a.e=empl;if(prix&&!a.p)a.p=prix;return}
   const fs=(f.photos||[]).filter(p=>typeof p==="string"&&/^https?:/.test(p));
   ajouterArticle({r,n:f.titre||f.nom,t:f.nom,p:prix||0,s:num(f.qte)??1,u:f.unite||"pièce",c:f.cat,e:empl,f:photo1(f),src:source,cree:f.cree,m:f.matiere||"",
-   kg:f.poidsEst||!num(f.poids)?(Poids.estimer({nom:f.nom,titre:f.titre,cat:f.cat,matiere:f.matiere,unite:f.unite,L:f.L,l:f.l,h:f.h})||{kg:num(f.poids)}).kg:num(f.poids),kgEst:!!f.poidsEst||!num(f.poids),L:f.L,l:f.l,h:f.h,...(fs.length?{fs}:{}),...(f.descr?{d:f.descr}:{}),...(f.etat?{et:f.etat}:{}),...(f.par?{par:f.par}:{})});n++});
+   kg:f.poidsEst||!num(f.poids)?(Poids.estimer({nom:f.nom,titre:f.titre,cat:f.cat,matiere:f.matiere,unite:f.unite,L:f.L,l:f.l,h:f.h})||{kg:num(f.poids)}).kg:num(f.poids),kgEst:!!f.poidsEst||!num(f.poids),L:f.L,l:f.l,h:f.h,...(fs.length?{fs}:{}),...(f.descr?{d:f.descr}:{}),...(f.etat?{et:f.etat}:{}),...(f.par?{par:f.par}:{}),
+   // reçus de l'app 9 mais pas encore gardés : couleur (reconnue sur la photo), provenance, remarque de l'encodeur
+   ...(f.couleur?{coul:f.couleur}:{}),...(f.prov?{prov:f.prov}:{}),...(f.note?{rem:f.note}:{})});n++});
  return n}
 
 // ---------- Données ----------
@@ -507,7 +509,8 @@ function envoisHtml(){if(!syncPret())return "";if(ENVOIS===null){chargerEnvois()
   <button class="btn petit" data-envoi="${esc(f.path)}">Voir les fiches et photos</button>
   ${enAttente(f)?`<button class="btn clair petit" data-place="${esc(f.name)}">Vérifié</button>`:""}</div>`};
  return `<div class="carte" style="margin-bottom:14px"><h3>Envois de l'app d'encodage (${a.length} à vérifier)</h3>
-  <p class="muted">Les nouvelles fiches entrent toutes seules dans le stock (filtre « Nouvelles fiches »). Elles ne passent sur le site qu'après « Vérifié » et si elles ont un prix. Ouvrez l'envoi pour revoir les annonces et les photos.</p>
+  <p class="muted">Les nouvelles fiches entrent toutes seules dans le stock (filtre « Nouvelles fiches »). Elles ne passent sur le site qu'après validation et si elles ont un prix : la caisse propose le nom, le prix, la description et le CO₂, il n'y a plus qu'à corriger et valider.</p>
+  ${(n=>n?`<p style="margin:8px 0"><button class="btn" id="envTout">Compléter et valider les ${n} fiche${n>1?"s":""} en attente</button> <span class="muted">nom, prix, description et CO₂ proposés</span></p>`:"")(CAT.filter(x=>x.aVerif&&!x.supprime).length)}
   <p style="margin:6px 0"><button class="btn clair petit" id="envGh">Reprendre les envois restés sur GitHub</button> <span class="muted" id="envGhEtat"></span></p>
   ${a.map(ligne).join("")||'<p class="muted">Rien en attente.</p>'}
   ${faits?`<details class="muted"><summary>Déjà vérifiés (${faits})</summary>${ENVOIS.filter(f=>!enAttente(f)).map(ligne).join("")}</details>`:""}</div>`}
@@ -526,25 +529,65 @@ async function reprendreGithub(){const e=$("#envGhEtat"),b=$("#envGh");
  catch(x){b.disabled=false;e.textContent="Ça n'a pas marché ("+x.message+"). Réessayez."}}
 // Champ prérempli par une proposition : si on ne l'a pas changé, on n'enregistre rien (le site reprend la proposition).
 const garde=(sel,f=x=>x)=>{const e=$(sel);return e.value.trim()===(e.dataset.propose||"").trim()?"":f(e.value)};
-// Fiches d'un envoi, revues dans la caisse avant de passer sur le site.
-function verifEnvoi(nom){const L=CAT.filter(a=>a.envoi===nom),i=infoEnvoi(nom),fait=REG["envoiPlace:"+nom]&&!L.some(a=>a.aVerif);
- const ph=a=>(a.fs&&a.fs.length?a.fs:[a.f]).filter(Boolean);
- const dims=a=>[a.L,a.l,a.h].filter(x=>x!=null&&x!=="").join(" × ");
- modal(`<h3 style="margin-top:0">${L.length} fiche${L.length>1?"s":""}${i.par?" de "+esc(i.par):""} <span class="muted" style="font-weight:400">· ${esc(i.date)}</span></h3>
-  ${L.map(a=>`<div style="border-top:1px solid var(--ligne,#ddd);padding:12px 0">
-   <div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:8px">${ph(a).map(u=>`<a href="${esc(u)}" target="_blank"><img src="${esc(u)}" alt="" style="height:110px;border-radius:8px;display:block"></a>`).join("")||'<span class="muted">Pas de photo</span>'}</div>
-   <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:220px">
-    <b>${esc(a.n||"")}</b> ${a.majAnnonce?'<span class="muted">(remplace l\'annonce existante)</span> ':""}<span class="muted">${esc(a.r)} · ${esc(catLabel(a.c)||a.c||"")}</span><br>
-    ${a.p?eur(a.p)+" / "+esc(a.u||"pièce"):'<b style="color:#b00020">Sans prix : n\'ira pas sur le site</b>'} · ${(q=>esc(String(q).replace(".",","))+" "+esc((a.u||"pièce")+((a.u||"pièce")==="pièce"&&q>1?"s":"")))(reste(a)??a.s??0)}
-    ${dims(a)?" · "+esc(dims(a))+" cm":""}${a.et?" · "+esc(a.et):""}${a.m?" · "+esc(a.m):""}
-    ${a.refApp?`<div style="margin-top:4px;color:#a15c00"><b>Nouvelle référence ${esc(a.r)}</b> : l'app avait donné ${esc(a.refApp)}, déjà pris par un autre article. Corrigez l'étiquette sur l'objet.</div>`:""}
-    ${(P=>{const nf=neufFiche(a,P);return `<div style="margin-top:6px;white-space:pre-line">${esc(a.dc||P.desc||a.d||"")}</div>
-     <div class="muted" style="margin-top:4px">${nf?`Neuf : ${nf[0]} à ${nf[1]} €`:"Prix du neuf : pas d'estimation"}${P.co2?` · CO₂ évité ≈ ${P.co2.kg} kg`:""}${P.famille?` · ${esc(P.famille)}`:""}</div>`})(Auto.proposer(a))}</div>
-    <button class="btn clair petit" data-modif="${esc(a.r)}">Modifier</button></div></div>`).join("")}
-  <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px"><button class="btn clair" data-ferme>Fermer</button>
-   ${fait?'<span class="muted" style="align-self:center">Déjà vérifié</span>':`<button class="btn" data-verifie>Vérifié : mettre en ligne</button>`}</div>`);
+// Fiches reçues, complétées et validées dans la caisse avant de passer sur le site (Jérôme, 27/11/2026).
+// Pour chaque nouvelle fiche, la caisse propose nom, prix de vente, description et CO₂ (auto.js) : on corrige au besoin,
+// puis « Valider » enregistre ces valeurs et met la fiche en ligne. Les fiches qui remplacent une annonce existante
+// gardent leur prix et leur texte (affichés seulement).
+const FIAB={bonne:["bonne","#1b7a3a"],moyenne:["moyenne","#a15c00"],faible:["faible","#b00020"]};
+function ficheBloc(a){const ph=(a.fs&&a.fs.length?a.fs:[a.f]).filter(Boolean),dims=[a.L,a.l,a.h].filter(x=>x!=null&&x!=="").join(" × ");
+ const P=Auto.proposer(a),nf=neufFiche(a,P),pp=P.prix,u=esc(a.u||"pièce"),q=reste(a)??a.s??0;
+ const photos=`<div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:8px">${ph.map(x=>`<a href="${esc(x)}" target="_blank"><img src="${esc(x)}" alt="" style="height:120px;border-radius:8px;display:block"></a>`).join("")||'<span class="muted">Pas de photo</span>'}</div>`;
+ const tete=`<span class="muted">${esc(refAff(a)||a.r)} · ${esc(catLabel(a.c)||a.c||"")} · ${esc(String(q).replace(".",","))} ${u}${a.u==="pièce"&&q>1?"s":""}${dims?" · "+esc(dims)+" cm":""}${a.et?" · "+esc(a.et):""}${a.prov?" · "+esc(a.prov):""}${a.par?" · encodé par "+esc(a.par):""}</span>
+  ${a.refApp?`<div style="margin-top:4px;color:#a15c00"><b>Nouvelle référence ${esc(a.r)}</b> : l'app avait donné ${esc(a.refApp)}, déjà pris par un autre article. Corrigez l'étiquette sur l'objet.</div>`:""}
+  ${a.rem?`<div style="margin-top:4px"><b>Remarque de l'encodeur :</b> ${esc(a.rem)}</div>`:""}`;
+ const co=P.co2?`CO₂ évité ≈ <b>${String(P.co2.kg).replace(".",",")} kg</b>${P.co2.par==="m²"?" par m²":""}${P.co2.est?" (estimation)":""} <span title="${esc(P.co2.calcul)}" style="cursor:help">ⓘ</span>`:"CO₂ : pas de calcul pour cet objet";
+ if(a.majAnnonce)return `<div data-maj="${esc(a.r)}" style="border-top:1px solid var(--ligne,#ddd);padding:12px 0">${photos}<b>${esc(a.n||"")}</b> <span class="muted">(remplace l'annonce existante)</span><br>${tete}
+  <div>${a.p?eur(a.p)+" / "+u:'<b style="color:#b00020">Sans prix</b>'}</div><div style="margin-top:6px;white-space:pre-line">${esc(a.dc||a.d||P.desc||"")}</div>
+  <div style="margin-top:6px"><button class="btn clair petit" data-modif="${esc(a.r)}">Modifier</button></div></div>`;
+ const prix=a.p||(pp?pp.v:""),fb=pp&&FIAB[pp.fiab];
+ return `<div class="prop" data-prop="${esc(a.r)}" style="border-top:1px solid var(--ligne,#ddd);padding:12px 0">${photos}${tete}
+  <label class="f" style="margin-top:8px">Nom de l'annonce<input class="champ" data-k="n" value="${esc(a.valide?a.n:(P.nom||a.n||""))}"></label>
+  <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+   <label class="f" style="flex:0 0 150px">Prix (€ / ${u})<input class="champ" data-k="p" inputmode="decimal" value="${virg(prix)}"></label>
+   <div style="flex:1;min-width:220px;padding-bottom:6px"><b data-pct>${(x=>x?"≈ "+x+" % du prix du neuf":"")(Auto.pctNeuf(prix,nf))}</b> <span class="muted">${nf?`(neuf ≈ ${nf[0]} à ${nf[1]} €)`:"(prix du neuf inconnu)"}</span></div></div>
+  <div class="muted" style="font-size:.92em">${pp?`Proposé : <b>${eur(pp.v)}</b> · fiabilité <b style="color:${fb[1]}">${fb[0]}</b> · ${esc(pp.base)}${pp.voisins.length?`<br>Semblables : ${pp.voisins.map(v=>`<a href="#" data-voir="${esc(v.r)}">${esc(v.r)}</a> ${esc(v.n)} (${eur(v.p)})`).join(" · ")}`:""}`:"Pas de prix proposé : aucun article semblable dans le stock."}
+   · <a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=shop&q=${encodeURIComponent((P.nom||a.n||"")+" neuf")}">équivalents neufs ↗</a></div>
+  <label class="f" style="margin-top:6px">Description pour le site<textarea class="champ" data-k="dc" rows="4">${esc(a.dc||P.desc||"")}</textarea></label>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px"><span class="muted" style="flex:1">${co}</span>
+   <button class="btn clair petit" data-modif="${esc(a.r)}">Tout modifier</button><button class="btn petit" data-valide1="${esc(a.r)}">Valider</button></div></div>`}
+// Valeurs des blocs ouverts (lues avant de fermer la fenêtre).
+function lireBlocs(refs){return [...$$("#modal [data-prop]")].filter(b=>!refs||refs.includes(b.dataset.prop)).map(b=>{const v=k=>b.querySelector(`[data-k="${k}"]`).value.trim();return {r:b.dataset.prop,n:v("n"),p:num(v("p")),dc:v("dc")}})}
+async function finEnvoi(env){if(env&&!CAT.some(x=>x.aVerif===env))await putSet("envoiPlace:"+env,new Date().toISOString())}
+async function validerFiches(refs){const V=lireBlocs(refs),L=[];
+ for(const v of V){const a=parRef(v.r);if(!a)continue;const o={modifie:Date.now(),aVerif:"",valide:Date.now()};if(v.n)o.n=v.n;if(v.p>0)o.p=v.p;if(v.dc)o.dc=v.dc;
+  const env=a.aVerif;Object.assign(a,o);indexer(a);ARTS[a.r]={...(ARTS[a.r]||{r:a.r}),...o};await put("articles",ARTS[a.r]);L.push(a);await finEnvoi(env)}
+ // fiches qui remplacent une annonce existante : seulement marquées vérifiées
+ for(const r of refs){const a=parRef(r);if(!a||!a.majAnnonce||!a.aVerif)continue;const env=a.aVerif;a.aVerif="";
+  ARTS[a.r]={...(ARTS[a.r]||{r:a.r}),aVerif:"",modifie:Date.now()};await put("articles",ARTS[a.r]);L.push(a);await finEnvoi(env)}
+ const sp=L.filter(a=>!a.majAnnonce&&!(a.p>0)).length;
+ // étiquettes : seulement les fiches du quotidien (celles de la journée ont leurs bandes par équipe)
+ const E=L.filter(a=>!a.etq&&!a.eq);if(E.length)etiquettes(E.map(a=>({...a})));
+ toast(`${L.length} fiche${L.length>1?"s":""} validée${L.length>1?"s":""}${sp?` · ${sp} sans prix : pas sur le site tant qu'il manque le prix`:""}`,!!sp);
+ if(typeof planifierSync==="function")planifierSync(2e3);return L.length}
+function ouvrirCompletion(L,titre,nom){const n=L.filter(a=>a.aVerif).length,fait=nom&&REG["envoiPlace:"+nom]&&!n;
+ modal(`<div class="completer"><h3 style="margin-top:0">${titre}</h3>
+  <p class="muted" style="margin:0 0 6px">Nom, prix, description et CO₂ sont proposés d'après les articles semblables du stock et le prix du neuf estimé. Corrigez ce qu'il faut, puis validez : la fiche passe sur le site (si elle a un prix).</p>
+  ${L.map(ficheBloc).join("")||'<p class="muted">Rien à compléter.</p>'}
+  <div class="pied-completer"><button class="btn clair" data-ferme>Fermer</button>
+   ${fait?'<span class="muted" style="align-self:center">Déjà vérifié</span>':L.length?`<button class="btn" data-valtout>Valider ${L.length>1?"les "+L.length+" fiches":"la fiche"} : mettre en ligne</button>`:""}</div></div>`);
+ const majPct=b=>{const a=parRef(b.dataset.prop),x=Auto.pctNeuf(num(b.querySelector('[data-k="p"]').value),neufFiche(a,Auto.proposer(a)));b.querySelector("[data-pct]").textContent=x?"≈ "+x+" % du prix du neuf":""};
+ $$("#modal [data-prop]").forEach(b=>b.querySelector('[data-k="p"]').oninput=()=>majPct(b));
+ $$("#modal [data-voir]").forEach(x=>x.onclick=e=>{e.preventDefault();window.open(SITE_FICHE+encodeURIComponent(x.dataset.voir),"_blank")});
  $$("#modal [data-modif]").forEach(b=>b.onclick=()=>{fermerModal();ouvrirPanneau(b.dataset.modif)});
- const v=$("#modal [data-verifie]");if(v)v.onclick=()=>{fermerModal();marquerVerifie(nom)}}
+ $$("#modal [data-valide1]").forEach(b=>b.onclick=async()=>{const r=b.dataset.valide1,blk=b.closest("[data-prop]");await validerFiches([r]);
+  blk.outerHTML=`<p style="border-top:1px solid var(--ligne,#ddd);padding:10px 0;margin:0"><b>${esc(r)}</b> validée ✓</p>`;if(!$$("#modal [data-prop]").length&&!$$("#modal [data-maj]").length){fermerModal();render()}});
+ const v=$("#modal [data-valtout]");if(v)v.onclick=async()=>{const refs=[...$$("#modal [data-prop]"),...$$("#modal [data-maj]")].map(b=>b.dataset.prop||b.dataset.maj);await validerFiches(refs);fermerModal();render()}}
+// Fiches d'un envoi.
+function verifEnvoi(nom){const L=CAT.filter(a=>a.envoi===nom),i=infoEnvoi(nom);
+ ouvrirCompletion(L,`${L.length} fiche${L.length>1?"s":""}${i.par?" de "+esc(i.par):""} <span class="muted" style="font-weight:400">· ${esc(i.date)}</span>`,nom)}
+// Toutes les fiches en attente, 20 par 20 (journée d'encodage : un envoi par fiche).
+function completerTout(){const T=CAT.filter(a=>a.aVerif&&!a.supprime).sort((x,y)=>(x.cree||0)-(y.cree||0)),L=T.slice(0,20);
+ ouvrirCompletion(L,`Fiches à compléter <span class="muted" style="font-weight:400">· ${L.length} sur ${T.length}</span>`)}
 // Étiquettes 76 × 50 mm pour l'imprimante thermique (MUNBYN) : une par page, QR à gauche (lien vers la fiche du site,
 // que la douchette relit en caisse), référence, nom, prix et emplacement à droite.
 const SITE_FICHE="https://www.comptoir-materiaux.be/fiche.html?r=";
@@ -611,12 +654,13 @@ function brancherEquipes(){if($("#etiqN"))$("#etiqN").onchange=e=>{ETIQ_N=Math.m
 setInterval(()=>{if(typeof syncPret==="function"&&syncPret()&&document.visibilityState==="visible")integrerEnvois().catch(()=>{})},60000);
 function brancherEnvois(){brancherEquipes();
  if($("#envGh"))$("#envGh").onclick=reprendreGithub;
+ if($("#envTout"))$("#envTout").onclick=completerTout;
  $$("[data-envoi]").forEach(b=>b.onclick=async()=>{const nom=b.dataset.envoi.split("/").pop();if(CAT.some(a=>a.envoi===nom))return verifEnvoi(nom);const w=window.open("","_blank");b.disabled=true;const t=b.textContent;b.textContent="Ouverture…";
   try{const o=await dechiffrer(await ficLire(b.dataset.envoi)),u=URL.createObjectURL(new Blob([o.html],{type:"text/html"}));
    if(w)w.location.href=u;else{const x=document.createElement("a");x.href=u;x.download=o.fichier||"comptoir.html";x.click()}}
   catch(e){if(w)w.close();toast(e.status?"Le site répond "+e.status:"Impossible d'ouvrir : ancien envoi chiffré, entrez l'ancienne phrase secrète (Réglages)",true)}
   b.disabled=false;b.textContent=t});
- $$("[data-place]").forEach(b=>b.onclick=()=>marquerVerifie(b.dataset.place))}
+ $$("[data-place]").forEach(b=>b.onclick=()=>CAT.some(a=>a.envoi===b.dataset.place)?verifEnvoi(b.dataset.place):marquerVerifie(b.dataset.place))}
 
 function ecranStock(){const L=stockListe(),T=stockTotaux(),PAR=100,pages=Math.ceil(L.length/PAR);if(stPage>=pages)stPage=0;
  const filtres={"":"Tous les statuts",ok:"En stock",vendu:"Vendus",rupture:"Plus en stock",hors:"Hors ligne",nouveau:"Nouvelles fiches",sansprix:"Sans prix",sanspoids:"Sans poids",sansempl:"Sans emplacement",supprime:`Corbeille (${CAT.filter(a=>a.supprime).length})`};
@@ -705,6 +749,7 @@ function ouvrirPanneau(r,refresh,nouveau){
    <label class="f">L2 (cm)<input class="champ" id="aL2" inputmode="decimal" value="${virg(a.l)}"></label>
    <label class="f">L3 (cm)<input class="champ" id="aL3" inputmode="decimal" value="${virg(a.h)}"></label>
   </div>
+  ${a.src&&!nouveau?(P=>P.prix?`<p class="muted" style="margin:0">Prix proposé : <b>${eur(P.prix.v)}</b>${P.prix.pct?` (≈ ${P.prix.pct} % du neuf)`:""}, fiabilité ${P.prix.fiab} · ${esc(P.prix.base)}${P.prix.voisins.length?" · semblables : "+P.prix.voisins.map(v=>esc(v.r)+" ("+eur(v.p)+")").join(", "):""} <button class="btn clair petit" id="aPprop" data-v="${virg(P.prix.v)}">Prendre ce prix</button></p>`:"")(Auto.proposer(a)):""}
   ${a.src?(P=>`<div class="carte" style="padding:10px;margin:0"><h3 style="margin:0 0 6px">Pour le site</h3>
    <label class="f">Description<textarea class="champ" id="aDc" rows="4" data-propose="${esc(P.desc||"")}">${esc(a.dc||P.desc||"")}</textarea></label>
    <div class="grille-f"><label class="f">Prix du neuf min (€)<input class="champ" id="aNm" inputmode="decimal" value="${virg(a.nMin!=null&&a.nMin!==""?a.nMin:P.neuf?P.neuf[0]:"")}" data-propose="${P.neuf?virg(P.neuf[0]):""}"></label>
@@ -725,6 +770,7 @@ function ouvrirPanneau(r,refresh,nouveau){
  const et=$("#aEtiq");if(et)et.onclick=()=>etiquettes([parRef(a.r)||a]);
  if($("#aSuppr"))$("#aSuppr").onclick=()=>supprimerArticles([a.r]);if($("#aRest"))$("#aRest").onclick=()=>restaurerArticles([a.r]);
  $("#aSave").onclick=()=>enregistrerArticle(a,nouveau);
+ if($("#aPprop"))$("#aPprop").onclick=()=>{$("#aP").value=$("#aPprop").dataset.v};
  if(!refresh&&!nouveau){const n=$("#aN");n&&n.blur()}}
 function fermerPanneau(){panneauRef=null;const p=$("#panneau");p.hidden=true;p.innerHTML=""}
 function formMouvement(a,type){const t={entree:"Entrée en stock",sortie:"Sortie hors vente",correction:"Comptage sur place"}[type];

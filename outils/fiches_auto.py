@@ -1,5 +1,6 @@
 # Référence pour compléter seule une nouvelle fiche dans la caisse (caisse/auto.js) :
 # pour chaque article du catalogue harmonisé, sa famille, ses mots, sa surface, le prix du neuf estimé, l'accroche et les idées ;
+# le prix de vente actuel (prix proposé), le rapport prix de réemploi / prix du neuf par famille (R) ;
 # plus les facteurs CO₂ (ÖKOBAUDAT) utilisés par outils/site_co2.py.
 # Usage : python3 outils/fiches_auto.py /mnt/project-files/comptoir/catalogue/catalogue.json
 import json, os, re, sys, unicodedata
@@ -30,6 +31,18 @@ for a in cat:
     if ne.get('neuf_max'): x['mn'], x['mx'] = ne['neuf_min'], ne['neuf_max']
     if a.get('accroche'): x['ac'] = a['accroche']
     if a.get('idees'): x['i'] = a['idees'][:3]
+    p = n(a.get('prix'))
+    if p > 0: x['p'] = p          # prix de vente actuel : base du prix proposé pour une nouvelle fiche
+    x['r'], x['n'] = a['ref'], a['titre']
     A.append(x)
-json.dump({'F': {k: [round(v[0], 3), v[1], v[2]] for k, v in F.items()}, 'A': A}, open(os.path.join(racine, 'caisse', 'reference.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+# Rapport prix de réemploi / prix du neuf (milieu de la fourchette), par famille : médiane des articles qui ont les deux.
+R, G = {}, {}
+for x in A:
+    if x.get('p') and x.get('mx'): G.setdefault(x['f'], []).append(x['p'] / ((x['mn'] + x['mx']) / 2))
+tous = sorted(v for L in G.values() for v in L)
+for f, L in G.items():
+    L.sort(); m = L[len(L) // 2]
+    R[f] = round(m if len(L) >= 5 else (m * len(L) + tous[len(tous) // 2] * 5) / (len(L) + 5), 3)
+R['*'] = round(tous[len(tous) // 2], 3)
+json.dump({'F': {k: [round(v[0], 3), v[1], v[2]] for k, v in F.items()}, 'R': R, 'A': A}, open(os.path.join(racine, 'caisse', 'reference.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
 print(len(A), 'articles de référence,', os.path.getsize(os.path.join(racine, 'caisse', 'reference.json')) // 1024, 'Ko')
