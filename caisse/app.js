@@ -1,6 +1,6 @@
 "use strict";
 // Caisse & stock du Comptoir des Matériaux. Tout est gardé sur l'appareil (IndexedDB) ; rien n'est écrit dans Impulsion.
-const VERSION="5.0 (fiches reçues complétées : nom, prix proposé, % du neuf, description, CO₂)";
+const VERSION="5.1 (fiches reçues complétées, prix plafonnés à 60 % du neuf)";
 const CATS=[["SA","Sanitaire"],["PA","Parois de douche"],["CH","Châssis"],["PO","Portes"],["CAR","Carrelage"],["GRO","Gros œuvre"],["RA","Chauffage"],
  ["ELEC","Électricité"],["LUM","Luminaires"],["BOI","Bois"],["PAR","Parquet & bardage"],["LAM","Lambris"],["TOI","Toiture"],["ISO","Isolant"],
  ["Q","Quincaillerie"],["OUT","Outillage"],["ELECTRO","Électroménager"],["DIV","Divers"]];
@@ -502,6 +502,32 @@ const infoEnvoi=n=>{const m=/^(\d{4})-(\d\d)-(\d\d)-(\d\d)h(\d\d)-(.+?)-(\d+)f-/
 async function chargerEnvois(){if(!syncPret()){ENVOIS=[];return}
  try{ENVOIS=(await ficListe(SRV.envois)).filter(f=>f.name.endsWith(".json")).sort((a,b)=>b.name.localeCompare(a.name))}catch(e){ENVOIS=ENVOIS||[]}
  if(screen==="stock"&&!panneauRef)render()}
+// Prix trop hauts (Jérôme, 27/11/2026) : aucun article à plus de 60 % du prix du neuf (bas de la fourchette).
+// La caisse liste ceux qui dépassent, propose le prix ramené à 60 %, et on applique en une fois. Un prix plus de
+// 1,5 fois le neuf estimé vient le plus souvent d'une estimation du neuf fausse ou d'une autre unité (lot, rouleau,
+// paquet) : décoché par défaut, à regarder avant.
+function prixHauts(){return CAT.filter(a=>!a.supprime&&!a.x&&a.p>0).map(a=>{const nf=neufDe(a),pl=Auto.plafond(nf);
+ return pl!=null&&a.p>Auto.PLAFOND*nf[0]+0.001?{a,nf,pl,pct:Auto.pctNeuf(a.p,nf),suspect:a.p>1.5*nf[0]}:null}).filter(Boolean).sort((x,y)=>y.pct-x.pct)}
+function plafondHtml(){const L=prixHauts();if(!L.length)return "";
+ return `<div class="carte" style="margin-bottom:14px"><h3>Prix au-dessus de 60 % du neuf (${L.length})</h3>
+  <p class="muted">Ces articles coûtent plus de 60 % du prix du neuf estimé. La caisse propose de les ramener à 60 %.</p>
+  <p style="margin:6px 0"><button class="btn" id="plafTout">Revoir et corriger ces ${L.length} prix</button></p></div>`}
+function revoirPrixHauts(){const L=prixHauts();
+ modal(`<div class="completer"><h3 style="margin-top:0">Prix au-dessus de 60 % du neuf <span class="muted" style="font-weight:400">· ${L.length} article${L.length>1?"s":""}</span></h3>
+  <p class="muted" style="margin:0 0 6px">Nouveau prix = 60 % du bas de la fourchette du neuf, arrondi vers le bas. Modifiable ligne par ligne. Les lignes en orange coûtent plus de 1,5 fois le neuf estimé : l'estimation du neuf ou l'unité est sans doute fausse, elles sont décochées.</p>
+  <table class="tab" style="width:100%;border-collapse:collapse;font-size:.92em"><thead><tr><th></th><th style="text-align:left">Article</th><th>Prix actuel</th><th>Neuf estimé</th><th>% du neuf</th><th>Nouveau prix</th></tr></thead><tbody>
+  ${L.map(o=>`<tr data-plaf="${esc(o.a.r)}" style="border-top:1px solid var(--ligne,#ddd);${o.suspect?"background:#fff4e0":""}">
+   <td><input type="checkbox" ${o.suspect?"":"checked"} style="width:20px;height:20px"></td>
+   <td><b>${esc(refAff(o.a)||o.a.r)}</b> ${esc(o.a.n||"")}${o.suspect?'<br><span style="color:#a15c00">à vérifier : neuf estimé ou unité douteux</span>':""}</td>
+   <td style="text-align:right">${eur(o.a.p)} / ${esc(o.a.u||"pièce")}</td><td style="text-align:right">${o.nf[0]} à ${o.nf[1]} €</td>
+   <td style="text-align:right"><b>${o.pct} %</b></td>
+   <td style="text-align:right"><input class="champ" inputmode="decimal" value="${virg(o.pl)}" style="width:90px;text-align:right"></td></tr>`).join("")}
+  </tbody></table>
+  <div class="pied-completer"><button class="btn clair" data-ferme>Fermer</button><button class="btn" id="plafOk">Appliquer aux articles cochés</button></div></div>`);
+ $("#plafOk").onclick=async()=>{const V=[...$$("#modal [data-plaf]")].filter(t=>t.querySelector("input[type=checkbox]").checked).map(t=>({r:t.dataset.plaf,p:num(t.querySelector(".champ").value)})).filter(v=>v.p>0);
+  for(const v of V){const a=parRef(v.r);if(!a)continue;const o={p:v.p,u:a.u||"pièce",modifie:Date.now(),prixAvant:a.p,plafonne:Date.now()};
+   Object.assign(a,o);ARTS[a.r]={...(ARTS[a.r]||{r:a.r}),...o};await put("articles",ARTS[a.r])}
+  fermerModal();calcStock();toast(`${V.length} prix corrigé${V.length>1?"s":""}`);if(typeof planifierSync==="function")planifierSync(2e3);render()}}
 function envoisHtml(){if(!syncPret())return "";if(ENVOIS===null){chargerEnvois();return ""}
  const enAttente=f=>!REG["envoiPlace:"+f.name]||CAT.some(x=>x.aVerif===f.name),a=ENVOIS.filter(enAttente),faits=ENVOIS.length-a.length;
  const ligne=f=>{const i=infoEnvoi(f.name);return `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--ligne,#ddd)">
@@ -549,7 +575,7 @@ function ficheBloc(a){const ph=(a.fs&&a.fs.length?a.fs:[a.f]).filter(Boolean),di
   <label class="f" style="margin-top:8px">Nom de l'annonce<input class="champ" data-k="n" value="${esc(a.valide?a.n:(P.nom||a.n||""))}"></label>
   <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
    <label class="f" style="flex:0 0 150px">Prix (€ / ${u})<input class="champ" data-k="p" inputmode="decimal" value="${virg(prix)}"></label>
-   <div style="flex:1;min-width:220px;padding-bottom:6px"><b data-pct>${(x=>x?"≈ "+x+" % du prix du neuf":"")(Auto.pctNeuf(prix,nf))}</b> <span class="muted">${nf?`(neuf ≈ ${nf[0]} à ${nf[1]} €)`:"(prix du neuf inconnu)"}</span></div></div>
+   <div style="flex:1;min-width:220px;padding-bottom:6px"><b data-pct>${(x=>x?"≈ "+x+" % du prix du neuf":"")(Auto.pctNeuf(prix,nf))}</b> <span class="muted">${nf?`(neuf dès ${nf[0]} € ; plafond 60 % = ${eur(Auto.plafond(nf))})`:"(prix du neuf inconnu)"}</span></div></div>
   <div class="muted" style="font-size:.92em">${pp?`Proposé : <b>${eur(pp.v)}</b> · fiabilité <b style="color:${fb[1]}">${fb[0]}</b> · ${esc(pp.base)}${pp.voisins.length?`<br>Semblables : ${pp.voisins.map(v=>`<a href="#" data-voir="${esc(v.r)}">${esc(v.r)}</a> ${esc(v.n)} (${eur(v.p)})`).join(" · ")}`:""}`:"Pas de prix proposé : aucun article semblable dans le stock."}
    · <a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=shop&q=${encodeURIComponent((P.nom||a.n||"")+" neuf")}">équivalents neufs ↗</a></div>
   <label class="f" style="margin-top:6px">Description pour le site<textarea class="champ" data-k="dc" rows="4">${esc(a.dc||P.desc||"")}</textarea></label>
@@ -655,6 +681,7 @@ setInterval(()=>{if(typeof syncPret==="function"&&syncPret()&&document.visibilit
 function brancherEnvois(){brancherEquipes();
  if($("#envGh"))$("#envGh").onclick=reprendreGithub;
  if($("#envTout"))$("#envTout").onclick=completerTout;
+ if($("#plafTout"))$("#plafTout").onclick=revoirPrixHauts;
  $$("[data-envoi]").forEach(b=>b.onclick=async()=>{const nom=b.dataset.envoi.split("/").pop();if(CAT.some(a=>a.envoi===nom))return verifEnvoi(nom);const w=window.open("","_blank");b.disabled=true;const t=b.textContent;b.textContent="Ouverture…";
   try{const o=await dechiffrer(await ficLire(b.dataset.envoi)),u=URL.createObjectURL(new Blob([o.html],{type:"text/html"}));
    if(w)w.location.href=u;else{const x=document.createElement("a");x.href=u;x.download=o.fichier||"comptoir.html";x.click()}}
@@ -666,7 +693,7 @@ function ecranStock(){const L=stockListe(),T=stockTotaux(),PAR=100,pages=Math.ce
  const filtres={"":"Tous les statuts",ok:"En stock",vendu:"Vendus",rupture:"Plus en stock",hors:"Hors ligne",nouveau:"Nouvelles fiches",sansprix:"Sans prix",sanspoids:"Sans poids",sansempl:"Sans emplacement",supprime:`Corbeille (${CAT.filter(a=>a.supprime).length})`};
  [...new Set(CAT.map(a=>a.eq).filter(Boolean))].sort().forEach(eq=>filtres["eq:"+eq]="Équipe "+eq+" (dans l'ordre)");
  const th=(k,t,cl="")=>`<th class="${cl}"><button class="lien" data-tri="${k}" style="color:inherit;text-decoration:${stTri===k?"underline":"none"}">${t}</button></th>`;
- return equipesHtml()+envoisHtml()+`<div class="tuiles"><div class="tuile b"><b>${T.n}</b><span>articles en stock</span></div><div class="tuile j"><b>${eur0(T.val)}</b><span>valeur au prix de vente</span></div>
+ return equipesHtml()+envoisHtml()+plafondHtml()+`<div class="tuiles"><div class="tuile b"><b>${T.n}</b><span>articles en stock</span></div><div class="tuile j"><b>${eur0(T.val)}</b><span>valeur au prix de vente</span></div>
   <div class="tuile v"><b>${kgTxt(T.kg)}</b><span>en stock (poids connus)</span></div><div class="tuile"><b>${CAT.filter(a=>!a.p&&!a.supprime).length}</b><span>articles sans prix</span></div></div>
  <div class="outils"><input class="champ" id="stq" type="search" placeholder="Rechercher : nom, référence, emplacement (ou scanner)" value="${esc(stQ)}" autocomplete="off">
   <select class="champ" id="stCat"><option value="">Toutes les catégories</option>${CATS.map(c=>`<option value="${c[0]}" ${stCat===c[0]?"selected":""}>${c[1]}</option>`).join("")}</select>
@@ -1035,6 +1062,8 @@ function rImpulsion(){const vendus={};ventes.filter(v=>!v.annulee&&dansPeriode(v
 // Les articles créés dans la caisse ou venus de l'app n'existent pas dans le catalogue du site : on publie aussi leur fiche.
 // Fiche publiée : ce que la caisse propose (Auto : description, prix du neuf, CO₂, idées) sauf ce qu'Audrey a saisi.
 const neufFiche=(a,P)=>a.nMax?[a.nMin||a.nMax,a.nMax]:P.neuf;
+// Neuf d'un article quelconque de la caisse (catalogue ou fiche).
+const neufDe=a=>Auto.neufArticle(a);
 const ficheSite=a=>{const ph=(a.fs||[a.f]).filter(p=>p&&/^https?:/.test(p)),P=Auto.proposer(a),nf=neufFiche(a,P);
  return {n:a.n,c:a.c,d:[a.L,a.l,a.h].map(num).filter(x=>x>0).sort((x,y)=>y-x),f:ph,de:a.dc||P.desc||a.d||"",m:a.m||"",et:a.et||"",cree:a.cree||0,
   ...(nf?{nf}:{}),...(P.co2?{co:P.co2}:{}),...(P.idees&&P.idees.length?{i:P.idees}:{})}};

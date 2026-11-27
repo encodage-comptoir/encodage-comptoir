@@ -8,6 +8,14 @@ from site_co2 import F
 
 racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 cat = json.load(open(sys.argv[1]))
+# Référence Impulsion d'origine (la caisse garde celle-là ; 170 ont changé dans le catalogue harmonisé)
+IMP = {}
+xl = os.path.join(os.path.dirname(sys.argv[1]), 'catalogue-harmonise.xlsx')
+if os.path.exists(xl):
+    import openpyxl
+    rows = list(openpyxl.load_workbook(xl, read_only=True)['Catalogue'].iter_rows(values_only=True))
+    H = rows[0]; i, j = H.index('Référence'), H.index('Réf. Impulsion actuelle')
+    IMP = {r[i]: str(r[j]).replace(' ', '').upper() for r in rows[1:] if r[i] and r[j]}
 VIDES = set('avec pour dans sans plus vendu vendue lot les des une sur par cm de du la le et en'.split())
 
 def sans(s):
@@ -34,6 +42,7 @@ for a in cat:
     p = n(a.get('prix'))
     if p > 0: x['p'] = p          # prix de vente actuel : base du prix proposé pour une nouvelle fiche
     x['r'], x['n'] = a['ref'], a['titre']
+    if IMP.get(a['ref']) and IMP[a['ref']] != a['ref']: x['ri'] = IMP[a['ref']]
     A.append(x)
 # Rapport prix de réemploi / prix du neuf (milieu de la fourchette), par famille : médiane des articles qui ont les deux.
 R, G = {}, {}
