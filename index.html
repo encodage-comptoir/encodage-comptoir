@@ -140,7 +140,7 @@ body.said .steps i.on{background:#ffd800}
 <script src="photo.js"></script>
 <script>
 "use strict";
-const VERSION="9.0 (photos améliorées, galerie, un seul parcours, plusieurs équipes)";
+const VERSION="9.1 (envoi automatique, références définitives)";
 // ---------- Données de référence ----------
 // Préfixes et catégories : les noms doivent être identiques aux catégories du back-office Impulsion (vérifiés le 14/10/2026).
 const CATS=[
@@ -216,7 +216,7 @@ const getSet=k=>tx("reglages","readonly",s=>s.get(k));
 const putSet=(k,v)=>tx("reglages","readwrite",s=>s.put(v,k));
 
 let fiches=[], LAST={...LAST0};
-async function load(){fiches=(await dbAll()).sort((a,b)=>b.cree-a.cree);const l=await getSet("last");if(l)LAST={...LAST0,...l};recoOn=(await getSet("reco"))!==false;ENVOI_URL=(await getSet("envoi"))||ENVOI_URL0;SITE_CLE=(await getSet("siteCle"))||"";SITE_API=(await getSet("siteApi"))||"";nomAutre=(await getSet("nom"))||"";PHOTO_OPTI=(await getSet("photoOpti"))!==false;PHOTO_FOND=(await getSet("photoFond"))!==false}
+async function load(){fiches=(await dbAll()).sort((a,b)=>b.cree-a.cree);const l=await getSet("last");if(l)LAST={...LAST0,...l};recoOn=(await getSet("reco"))!==false;ENVOI_URL=(await getSet("envoi"))||ENVOI_URL0;SITE_CLE=(await getSet("siteCle"))||"";SITE_API=(await getSet("siteApi"))||"";nomAutre=(await getSet("nom"))||"";RESERVE=(await getSet("reserve"))||{};PHOTO_OPTI=(await getSet("photoOpti"))!==false;PHOTO_FOND=(await getSet("photoFond"))!==false}
 
 // ---------- Outils ----------
 let screen="home", cur=null, step=0, openId=null;
@@ -238,16 +238,40 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 async function majLastStock(){try{const j=await (await fetch("../stock.json",{cache:"no-cache"})).json(),l={...LAST};let ch=false;
  (j.articles||[]).forEach(x=>{const m=/^([A-Z]+)(\d+)$/.exec(x.r||"");if(m&&+m[2]>(l[m[1]]||0)&&+m[2]<1e5){l[m[1]]=+m[2];ch=true}});
  if(ch){LAST=l;await putSet("last",l)}}catch(e){}}
-function maxLocal(cat){let n=LAST[cat]||0;fiches.forEach(f=>{if(f.cat===cat&&f.id!==cur?.id&&f.code.startsWith(cat)){const m=+f.code.slice(cat.length);if(m>n)n=m}});return n}
+function maxLocal(cat){let n=Math.max(LAST[cat]||0,...(RESERVE[cat]||[]));fiches.forEach(f=>{if(f.cat===cat&&f.id!==cur?.id&&f.code.startsWith(cat)){const m=+f.code.slice(cat.length);if(m>n)n=m}});return n}
 function nextCode(cat){return cat+(maxLocal(cat)+1)}
-// Plusieurs téléphones en même temps (journée d'encodage) : la référence est réservée auprès du site,
-// qui ne donne jamais deux fois le même numéro. Sans réseau : numéro local, et la caisse renumérote en cas de doublon.
-let resEnCours=null;
-function reserverCode(f){if(!lieCaisse()||f.type==="maj"||!f.code||f.codeSur===f.code)return;const cat=f.cat,code=f.code;
- resEnCours=(async()=>{try{const r=await Promise.race([appelSite("e_ref",{p:cat,min:maxLocal(cat)}),new Promise((_,ko)=>setTimeout(()=>ko(new Error("lent")),6000))]);
-  if(!r.ok)return;const j=await r.json();if(f.cat!==cat||f.code!==code||!j.de)return;
-  f.code=cat+j.de;f.codeSur=f.code;LAST={...LAST,[cat]:Math.max(LAST[cat]||0,j.de)};putSet("last",LAST).catch(()=>{});
-  document.querySelectorAll("[data-code]").forEach(e=>e.textContent=f.code)}catch(e){}finally{resEnCours=null}})()}
+// Plusieurs téléphones en même temps (journée d'encodage) : les références viennent du site, qui ne donne jamais
+// deux fois le même numéro. Une référence affichée « à écrire » ne change JAMAIS ensuite.
+// - Le téléphone garde d'avance 3 numéros par catégorie (RESERVE), pris au site quand il y a du réseau :
+//   même sans réseau, la référence donnée est donc définitive.
+// - Réserve vide et pas de réseau : référence « provisoire », affichée comme telle (« n'écrivez rien »). Elle est confirmée
+//   par le site avant l'envoi, puis la fiche signale la référence à écrire sur l'objet (aEtiqueter).
+let RESERVE={}, resEnCours=null;
+const codeValide=f=>f.code&&f.code.startsWith(f.cat)&&/^\d+$/.test(f.code.slice(f.cat.length));
+async function demanderNumeros(cat,n){const r=await Promise.race([appelSite("e_ref",{p:cat,n,min:maxLocal(cat)}),new Promise((_,ko)=>setTimeout(()=>ko(new Error("lent")),8000))]);
+ if(!r.ok)throw new Error("site "+r.status);const j=await r.json();if(!j.de)throw new Error("réponse");const l=[];for(let k=j.de;k<=j.a;k++)l.push(k);return l}
+let remplissage=null;
+function remplirReserve(){if(!lieCaisse()||!navigator.onLine||remplissage)return remplissage;
+ return remplissage=(async()=>{try{for(const [c] of CATS){const l=RESERVE[c]||(RESERVE[c]=[]);if(l.length>=3)continue;
+   l.push(...await demanderNumeros(c,3-l.length));await putSet("reserve",RESERVE)}}catch(e){}finally{remplissage=null}})()}
+function prendreReserve(cat){const l=RESERVE[cat]||[];if(!l.length)return 0;const n=l.shift();putSet("reserve",RESERVE).catch(()=>{});setTimeout(remplirReserve,500);return n}
+function attribuerCode(f){if(f.type==="maj"&&f.code)return;
+ if(codeValide(f)&&(!lieCaisse()||!f.codeProv))return;
+ if(lieCaisse()){const n=prendreReserve(f.cat);
+  if(n){f.code=f.cat+n;f.codeSur=f.code;f.codeProv=false;return}
+  if(!codeValide(f))f.code=nextCode(f.cat);f.codeProv=true;reserverCode(f);return}
+ if(!codeValide(f))f.code=nextCode(f.cat)}
+// Réserve vide : on demande un numéro tout de suite ; s'il arrive avant l'enregistrement, la référence devient définitive.
+function reserverCode(f){if(!lieCaisse()||!f.codeProv)return;const cat=f.cat;
+ resEnCours=(async()=>{try{const [n]=await demanderNumeros(cat,1);if(f.cat!==cat||!f.codeProv)return;
+  f.code=cat+n;f.codeSur=f.code;f.codeProv=false;LAST={...LAST,[cat]:Math.max(LAST[cat]||0,n)};putSet("last",LAST).catch(()=>{});
+  document.querySelectorAll("[data-code]").forEach(e=>e.textContent=f.code);document.querySelectorAll("[data-ok]").forEach(e=>e.hidden=false);document.querySelectorAll("[data-prov]").forEach(e=>e.hidden=true)}
+  catch(e){}finally{resEnCours=null}})()}
+// Avant l'envoi : les références provisoires sont confirmées par le site (jamais envoyées telles quelles).
+async function confirmerCodes(list){for(const f of list){if(!f.codeProv||f.type==="maj")continue;const [n]=await demanderNumeros(f.cat,1);
+ f.code=f.cat+n;f.codeSur=f.code;f.codeProv=false;f.aEtiqueter=1;await dbPut(f)}}
+const blocCode=(avant,apres)=>`<div data-ok ${cur.codeProv?"hidden":""}>${avant}<span class="code" data-code>${cur.codeProv?"":esc(cur.code)}</span>${apres}</div>
+ <div class="warn" data-prov ${cur.codeProv?"":"hidden"}>Pas de réseau : la référence n'est pas encore confirmée. <b>N'écrivez rien sur l'objet.</b> Mettez-le de côté avec un papier « à étiqueter » : la référence s'affichera dans la liste dès le retour du réseau.</div>`;
 function dimTxt(f){const d=[f.L,f.l,f.h].filter(Boolean);return d.length?d.join(" × ")+" cm":""}
 // L1 ≥ L2 ≥ L3 : les mesures sont toujours rangées de la plus grande à la plus petite (cm)
 function trierDims(f){const v=[f.L,f.l,f.h].map(x=>String(x??"").trim()).filter(Boolean).sort((a,b)=>(parseFloat(b.replace(",","."))||0)-(parseFloat(a.replace(",","."))||0));[f.L,f.l,f.h]=[v[0]||"",v[1]||"",v[2]||""]}
@@ -265,6 +289,15 @@ const DEST="audrey@la-pile.be", ENVOI_URL0="", ENVOI_CLE="comptoir-pile-2026";
 let ENVOI_URL=ENVOI_URL0;
 const marquerEnvoye=async list=>{const d=new Date().toLocaleDateString("fr-BE");for(const f of list){f.envoye=d;await dbPut(f)}
  const l={...LAST};list.forEach(f=>{const m=+f.code.slice(f.cat.length);if(m>(l[f.cat]||0))l[f.cat]=m});LAST=l;await putSet("last",l)};
+// Envoi automatique (journée d'encodage, Jérôme 27/11/2026 : aucune fiche ne doit jamais être perdue).
+// Chaque fiche part au serveur dès qu'elle est enregistrée. Elle n'est marquée « envoyée » qu'après la réponse du serveur ;
+// sans réseau, elle reste « à envoyer » sur le téléphone et repart toute seule (au retour du réseau et chaque minute).
+// Un seul envoi à la fois ; la caisse ne crée jamais deux fois la même fiche (identifiant de fiche).
+let envoiVerrou=null;
+function envoiFile(suivi=()=>{}){const p=(envoiVerrou||Promise.resolve()).catch(()=>{}).then(async()=>{await load();
+ const l=fiches.filter(f=>!f.envoye);if(l.length)await envoyerCaisse(l,suivi);return l.length});envoiVerrou=p;return p}
+async function envoiAuto(){if(!lieCaisse()||!navigator.onLine||!fiches.some(f=>!f.envoye))return;
+ try{const n=await envoiFile();if(n&&screen==="home")render();if(n)toast(n>1?n+" fiches envoyées à la caisse":"Fiche envoyée à la caisse")}catch(e){}}
 // Envoi à la caisse : le fichier habituel (fiches + photos) est déposé sur le serveur du site comptoir-materiaux.be
 // (api/index.php, dossier envois/ jamais servi au public). La caisse l'affiche dans l'onglet Stock avec un lien pour l'ouvrir.
 // Même clé que la caisse (Réglages des deux côtés). Avant le 30/10/2026, cela passait par le dépôt GitHub (bac à sable).
@@ -277,7 +310,7 @@ const appelSite=(a,get,corps)=>{const u=new URL(apiSite());u.searchParams.set("a
 // Vérifie la clé dès l'enregistrement : mieux vaut le savoir dans les Réglages qu'au moment d'envoyer.
 async function testerCle(){try{let r=await appelSite("e_test",{});if(r.status===404)r=await appelSite("c_fichiers",{dossier:"envois"});
  return r.status===403?"Le site refuse cette clé : recopiez-la en entier":!r.ok?"Le site ne répond pas ("+r.status+")":""}catch(e){return navigator.onLine?"Site introuvable : vérifiez l'adresse":""}}
-async function envoyerCaisse(list,suivi){const P=paquets(list,6e6),pile=n=>String(n).padStart(2,"0"),t=new Date();
+async function envoyerCaisse(list,suivi){await confirmerCodes(list);const P=paquets(list,6e6),pile=n=>String(n).padStart(2,"0"),t=new Date();
  const base=`${t.getFullYear()}-${pile(t.getMonth()+1)}-${pile(t.getDate())}-${pile(t.getHours())}h${pile(t.getMinutes())}`;
  for(let i=0;i<P.length;i++){const l=P[i],par=[...new Set(l.map(f=>f.par).filter(Boolean))].join(" et ")||"app d'encodage";suivi(i,P.length);
   // Le nom du fichier dit déjà quand, qui et combien : la caisse affiche la liste sans tout télécharger.
@@ -287,7 +320,7 @@ async function envoyerCaisse(list,suivi){const P=paquets(list,6e6),pile=n=>Strin
    liste:l.map(f=>({code:f.code,nom:f.type==="maj"?(f.statut==="introuvable"?"introuvable":titrePropose(f)):f.nom,note:f.note||""})),
    fichier:`comptoir-${today()}${P.length>1?"-"+(i+1):""}.html`,html:reportHtml(l),
    // Les fiches elles-mêmes : la caisse les ajoute directement au stock (et donc au site), photos comprises.
-   fiches:l.map(f=>({type:f.type||"",code:f.code,nom:f.nom,titre:f.type==="maj"?titrePropose(f):"",annonce:f.annonce||"",statut:f.statut||"",cat:f.cat,
+   fiches:l.map(f=>({type:f.type||"",id:f.id,code:f.code,nom:f.nom,titre:f.type==="maj"?titrePropose(f):"",annonce:f.annonce||"",statut:f.statut||"",cat:f.cat,
     L:f.L,l:f.l,h:f.h,matiere:f.matiere||"",couleur:f.couleur||"",etat:f.etat||"",qte:f.qte,unite:f.unite||"pièce",prix:f.prix||"",prov:f.prov||"",
     empl:f.empl||"",poids:f.poids||"",poidsEst:!!f.poidsEst,note:f.note||"",descr:descr(f),par:f.par||"",cree:f.cree,sansDim:!!f.sansDim,lieu:f.lieu||"",photos:(f.photos||[]).filter(Boolean)}))});
   const r=await appelSite("c_ecrire",{chemin:`envois/${nom}.json`},contenu);
@@ -401,6 +434,7 @@ function render(){
    <div class="card recap" style="margin-top:14px"><dl><dt>Catégorie</dt><dd>${esc(label(f.cat))}</dd><dt>Stock</dt><dd>${esc(f.qte)} ${esc(f.unite)}</dd>
    <dt>Prix</dt><dd>${f.prix?esc(f.prix)+" €":"à fixer"}</dd><dt>Description</dt><dd>${esc(descr(f))}</dd></dl></div>
    <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px">
+   ${f.aEtiqueter?`<div class="warn">Référence confirmée : écrivez <b>${esc(f.code)}</b> sur l'objet mis de côté.</div><button class="big vif" id="ecrit">C'est écrit sur l'objet</button>`:""}
    <button class="big ghost" id="edit">Modifier</button><button class="big ghost" id="del">Supprimer</button>
    ${f.envoye?`<button class="big ghost" id="again">Remettre dans « à envoyer »</button>`:""}</div>`;
   bar(`<button class="big" id="bk">Retour</button>`);
@@ -408,6 +442,7 @@ function render(){
   $("#edit").onclick=()=>{cur=JSON.parse(JSON.stringify(f));step=0;screen=simple()&&f.type!=="maj"?"wizs":"wiz";render()};
   $("#del").onclick=async()=>{const b=$("#del");if(!b.dataset.c){b.dataset.c=1;b.textContent="Appuyez encore pour supprimer";return}
    await dbDel(f.id);await load();toast("Fiche supprimée");screen="home";render()};
+  if($("#ecrit"))$("#ecrit").onclick=async()=>{delete f.aEtiqueter;await dbPut(f);toast("Merci");render()};
   if($("#again"))$("#again").onclick=async()=>{f.envoye="";await dbPut(f);toast("Remis à envoyer");screen="home";render()};
  }
  else if(screen==="export"){
@@ -427,7 +462,7 @@ function render(){
    else{download(files[0]);toast("Fichier téléchargé")}};
   if(direct){
    $("#go").onclick=async()=>{const b=$("#go");b.disabled=true;
-    try{await (caisse?envoyerCaisse:envoyerAudrey)(todo,(i,n)=>{b.textContent=n>1?`Envoi ${i+1} sur ${n}…`:"Envoi en cours…"});await load();toast(caisse?"Envoyé à la caisse":"Envoyé à Audrey");screen="home";render()}
+    try{await (caisse?(l,s)=>envoiFile(s):envoyerAudrey)(todo,(i,n)=>{b.textContent=n>1?`Envoi ${i+1} sur ${n}…`:"Envoi en cours…"});await load();toast(caisse?"Envoyé à la caisse":"Envoyé à Audrey");screen="home";render()}
     catch(e){await load();b.disabled=false;b.textContent="Réessayer";$("#etatEnvoi").innerHTML=`<span class="warn" style="display:block">L'envoi n'a pas marché (${esc(navigator.onLine?e.message:"pas de réseau")}). Les fiches restent dans « À envoyer » : réessayez plus tard, ou envoyez autrement.</span>`}};
    $("#autre").onclick=()=>{const u=ENVOI_URL,j=SITE_CLE;ENVOI_URL="";SITE_CLE="";render();ENVOI_URL=u;SITE_CLE=j}}
   else{
@@ -448,6 +483,9 @@ function render(){
    <h1 style="margin-top:28px">Envoi à Audrey par e-mail</h1>
    <p class="hint">Lien du relais Google qui envoie les fiches par e-mail à ${DEST} (se termine par « /exec »). Vide : l'envoi passe par le menu de partage du téléphone.</p>
    <input class="t" id="envoiUrl" style="font-size:16px" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(ENVOI_URL)}">
+   <h1 style="margin-top:28px">Copie de sécurité</h1>
+   <p class="hint">Les fiches restent sur ce téléphone, même après l'envoi. Ce bouton en fait un fichier (fiches et photos), à garder ou à transmettre si le site ne répond pas.</p>
+   <div class="chips"><button class="chip" id="copie">Télécharger toutes les fiches (${fiches.length})</button></div>
    <h1 style="margin-top:28px">Amélioration des photos</h1>
    <p class="hint">Après chaque photo, l'app corrige la lumière et les couleurs, recadre sur l'objet, adoucit le fond et donne des conseils. L'original reste disponible. Tout se fait sur le téléphone (modèle de 4,5 Mo téléchargé une fois).</p>
    <div class="chips"><button class="chip ${PHOTO_OPTI?"sel":""}" id="optiOn">Activée</button><button class="chip ${PHOTO_OPTI?"":"sel"}" id="optiOff">Désactivée</button></div>
@@ -461,6 +499,7 @@ function render(){
   bar(`<button class="big ghost back" id="bk">Retour</button><button class="big" id="ok">Enregistrer</button>`);
   $("#bk").onclick=()=>{screen="home";render()};
   if($("#delier"))$("#delier").onclick=async()=>{SITE_CLE="";await putSet("siteCle","");toast("Délié de la caisse");render()};
+  $("#copie").onclick=()=>{if(!fiches.length){toast("Aucune fiche sur ce téléphone");return}download(exportFile(fiches));toast("Copie téléchargée")};
   $("#optiOn").onclick=async()=>{await putSet("photoOpti",true);PHOTO_OPTI=true;render()};$("#optiOff").onclick=async()=>{await putSet("photoOpti",false);PHOTO_OPTI=false;render()};
   $("#fondOn").onclick=async()=>{await putSet("photoFond",true);PHOTO_FOND=true;render()};$("#fondOff").onclick=async()=>{await putSet("photoFond",false);PHOTO_FOND=false;render()};
   $("#recoOn").onclick=async()=>{await putSet("reco",true);recoOn=true;render()};
@@ -487,8 +526,8 @@ function ecranBrouillon(a){
 const nouvelleFiche=par=>({id:Date.now()+"-"+Math.random().toString(36).slice(2,7),cree:Date.now(),par,code:"",cat:"",nom:"",etat:"",L:"",l:"",h:"",qte:1,unite:"pièce",prix:"",note:"",photos:[],envoye:"",matiere:"",couleur:"",lieu:"",empl:POIDS_EMPL?"R":"",propose:{},qual:[]});
 const ligneFiche=f=>`<button class="item" data-open="${f.id}"><div class="thumb">${f.photos[0]?`<img src="${f.photos[0]}" alt="">`:esc(f.cat)}</div>
    <div><div class="n">${esc(f.type==="maj"?(f.statut==="introuvable"?f.titreActuel:titrePropose(f)):f.nom)}</div>
-   <div class="d"><span class="code">${esc(f.code)}</span> ${esc(f.qte)} ${esc(f.unite)}</div>
-   <span class="pill ${f.envoye?"ok":""}">${f.envoye?"envoyé le "+f.envoye:"à envoyer"}</span>${f.type==="maj"?` <span class="pill">${f.statut==="introuvable"?"introuvable":"annonce complétée"}</span>`:""}</div></button>`;
+   <div class="d">${f.codeProv?"":`<span class="code">${esc(f.code)}</span> `}${esc(f.qte)} ${esc(f.unite)}</div>
+   <span class="pill ${f.envoye?"ok":""}">${f.envoye?"envoyé le "+f.envoye:"à envoyer"}</span>${f.codeProv?` <span class="pill">référence à confirmer</span>`:f.aEtiqueter?` <span class="pill" style="background:#ffd800">à écrire sur l'objet : ${esc(f.code)}</span>`:""}${f.type==="maj"?` <span class="pill">${f.statut==="introuvable"?"introuvable":"annonce complétée"}</span>`:""}</div></button>`;
 // Prénom (ou « Équipe 3 – Marie »), retenu sur ce téléphone. Il suit chaque fiche jusqu'à la caisse.
 async function ecranAutre(a){const deja=(await getSet("autres"))||[];
  a.innerHTML=`<div class="top"><span class="brand">Comptoir des Matériaux</span>${nomAutre?`<button class="chip" id="bk">Retour</button>`:""}</div><h1>Votre prénom</h1>
@@ -500,12 +539,13 @@ async function ecranAutre(a){const deja=(await getSet("autres"))||[];
  $("#nm").oninput=e=>$("#go").disabled=!e.target.value.trim();$("#go").onclick=()=>go($("#nm").value);
  if($("#bk"))$("#bk").onclick=()=>{screen="home";render()};a.querySelectorAll("[data-nm]").forEach(b=>b.onclick=()=>go(b.dataset.nm))}
 function accueilSaid(a){
- const todo=fiches.filter(f=>!f.envoye), done=fiches.filter(f=>f.envoye);
+ const todo=fiches.filter(f=>!f.envoye), etiq=fiches.filter(f=>f.envoye&&f.aEtiqueter), done=fiches.filter(f=>f.envoye&&!f.aEtiqueter);
  a.innerHTML=`<div class="top"><span class="brand">Bonjour ${esc(nomQui())}</span><span><button class="chip" id="qui">Changer de prénom</button> <button class="chip" id="set">Réglages</button></span></div>
   <button class="big vif" id="new" style="min-height:130px;font-size:28px;margin-top:6px">Encoder un matériau</button>
   <button class="big ghost" id="ann" style="margin-top:12px">Compléter une annonce existante</button>
   ${lieCaisse()?"":`<div class="warn" style="margin-top:12px">Ce téléphone n'est pas encore relié à la caisse : demandez le lien ou le QR code de la journée, ou entrez la clé dans Réglages.</div>`}
-  <p class="sec">À envoyer au bureau (${todo.length})</p><div class="list">${todo.map(ligneFiche).join("")||'<p class="hint">Rien en attente.</p>'}</div>
+  ${etiq.length?`<p class="sec">À étiqueter (${etiq.length})</p><p class="hint" style="margin:4px 0 0">Références confirmées au retour du réseau : écrivez-les sur les objets mis de côté.</p><div class="list">${etiq.map(ligneFiche).join("")}</div>`:""}
+  <p class="sec">À envoyer au bureau (${todo.length})</p>${lieCaisse()&&todo.length?`<p class="hint" style="margin:4px 0 0">Elles partent toutes seules dès qu'il y a du réseau. Rien n'est perdu en attendant.</p>`:""}<div class="list">${todo.map(ligneFiche).join("")||'<p class="hint">Rien en attente.</p>'}</div>
   ${done.length?`<p class="sec">Déjà envoyées (${done.length})</p><div class="list">${done.map(ligneFiche).join("")}</div>`:""}
   <p class="hint" style="text-align:center;font-size:14px;margin-top:28px">Version ${VERSION}</p>`;
  bar(todo.length?`<button class="big ghost" id="exp">${lieCaisse()?"Envoyer à la caisse":"Envoyer"} (${todo.length})</button>`:"");
@@ -685,16 +725,15 @@ function wiz(a){
  } else if(step===3){
   body=mesuresHtml()+(POIDS_EMPL?poidsHtml()+emplHtml():"");ok=mesuresOk(cur);
  } else {
-  if(!(cur.type==="maj"&&cur.code)&&(!cur.code||!cur.code.startsWith(cur.cat)||!/^\d+$/.test(cur.code.slice(cur.cat.length))))cur.code=nextCode(cur.cat);
-  reserverCode(cur);proposerDetails();
+  attribuerCode(cur);proposerDetails();
   const nPh=cur.slots.filter(Boolean).length;
   body=`<h2>Tout est juste ?</h2><p class="hint">Touchez « Retour » pour corriger.</p>
-   <div class="card recap"><dl><dt>Référence</dt><dd><span class="code" data-code>${esc(cur.code)}</span></dd><dt>Nom</dt><dd>${esc(cur.nom)}</dd>
+   <div class="card recap"><dl><dt>Référence</dt><dd><span class="code" data-code>${cur.codeProv?"à confirmer":esc(cur.code)}</span></dd><dt>Nom</dt><dd>${esc(cur.nom)}</dd>
    <dt>Catégorie</dt><dd>${esc(label(cur.cat))}</dd><dt>État</dt><dd>${esc(cur.etat||"-")}</dd><dt>Provenance</dt><dd>${esc(cur.prov||"-")}</dd>
    <dt>Mesures</dt><dd>${dimTxt(cur)||"-"}</dd>${POIDS_EMPL?`<dt>Poids</dt><dd>${cur.poids?esc(cur.poids)+" kg"+(cur.poidsEst?" (estimé)":""):"-"}</dd>`:""}${transport(cur)?`<dt>Transport</dt><dd>${transport(cur)}</dd>`:""}
    <dt>Stock</dt><dd>${pieces(cur)}${totaux(cur)?` <small style="font-weight:400">(${totaux(cur)})</small>`:""}</dd>${POIDS_EMPL?`<dt>Rangé en</dt><dd>${esc(cur.empl==="R"?"R (pas encore rangé)":cur.empl||"-")}</dd>`:""}<dt>Photos</dt><dd>${nPh}</dd></dl></div>
    ${cur.type==="maj"?`<p class="hint" style="margin-top:12px">Titre proposé pour le site : <b>${esc(titrePropose(cur))}</b></p>`:""}
-   <p class="hint" style="margin-top:12px">${cur.type==="maj"&&!cur.codeNouveau?"Vérifiez que":"Écrivez"} <b data-code>${esc(cur.code)}</b> ${cur.type==="maj"&&!cur.codeNouveau?"est bien écrit":""} sur le matériau (craie, scotch ou étiquette).</p>
+   <div class="hint" style="margin-top:12px">${blocCode((cur.type==="maj"&&!cur.codeNouveau?"Vérifiez que ":"Écrivez "),(cur.type==="maj"&&!cur.codeNouveau?" est bien écrit":"")+" sur le matériau (craie, scotch ou étiquette).")}</div>
    <label class="f" for="note">Remarque (facultatif)</label><input class="t" id="note" value="${esc(cur.note)}" placeholder="marque, défaut…">`;
  }
  a.innerHTML=head+body;
@@ -702,7 +741,7 @@ function wiz(a){
  $("#cancel").onclick=()=>{screen=cur.type==="maj"?"annonce":"home";oublierBrouillon();render()};
  if($("#prev"))$("#prev").onclick=()=>{step--;render()};
  $("#next").onclick=async()=>{trierDims(cur);if(step<last){step++;render()}else{if(resEnCours){$("#next").disabled=true;await resEnCours}cur.qte=Math.max(1,parseInt(cur.qte)||1);if(cur.type!=="maj")cur.unite="pièce";
-  cur.photos=cur.slots.filter(Boolean);const f=sansBrouillonPhotos(cur);await dbPut(f);oublierBrouillon();await load();toast("Matériau enregistré : "+cur.code);screen=cur.type==="maj"?"annonces":"home";render()}};
+  cur.photos=cur.slots.filter(Boolean);const f=sansBrouillonPhotos(cur);await dbPut(f);oublierBrouillon();await load();toast(f.codeProv?"Matériau enregistré (référence à confirmer)":"Matériau enregistré : "+f.code);setTimeout(envoiAuto,300);screen=cur.type==="maj"?"annonces":"home";render()}};
  const bind=k=>{const el=$("#"+k);if(el)el.oninput=()=>{cur[k]=el.value;if("Llhqte".includes(k)&&$("#next"))$("#next").disabled=!mesuresOk(cur);if(k==="nom"){delete cur.propose.nom;$("#next").disabled=!el.value.trim();a.querySelectorAll("[data-nom]").forEach(c=>c.classList.toggle("sel",c.dataset.nom===el.value))}}};
  ["nom","L","l","h","qte","note","prix"].forEach(bind);
  ["L","l","h"].forEach(k=>{const el=$("#"+k);if(el)el.addEventListener("input",majPoids)});
@@ -771,15 +810,14 @@ function wizSaid(a){
    <h2 style="margin-top:22px">D'où vient-il ?</h2><div class="chips gros">${S_PROV.map(([t,v])=>`<button class="chip ${cur.prov===v?"sel":""}" data-provs="${v}">${t}</button>`).join("")}</div>`;
   ok=!!cur.etat&&!!cur.prov;
  } else {
-  if(!cur.code||!cur.code.startsWith(cur.cat)||!/^\d+$/.test(cur.code.slice(cur.cat.length)))cur.code=nextCode(cur.cat);
-  reserverCode(cur);proposerDetails();
+  attribuerCode(cur);proposerDetails();
   const ph=cur.slots.filter(Boolean),prov=(S_PROV.find(x=>x[1]===cur.prov)||[cur.prov])[0];
   body=`<h2>Tout est juste ?</h2><p class="hint">Touchez « Retour » pour corriger.</p>
    <div class="photos">${ph.map(p=>`<div class="ph"><img src="${p}" alt=""></div>`).join("")}</div>
    <div class="card recap"><dl><dt>Nom</dt><dd>${esc(cur.nom)}</dd><dt>Catégorie</dt><dd>${esc(label(cur.cat))}</dd>
    ${dimTxt(cur)?`<dt>Mesures</dt><dd>${dimTxt(cur)}</dd>`:""}<dt>Quantité</dt><dd>${pieces(cur)}</dd>
    <dt>État</dt><dd>${esc(cur.etat)}</dd><dt>Provenance</dt><dd>${esc(prov)}</dd></dl></div>
-   <p class="hint" style="margin-top:12px">Écrivez <span class="code" data-code>${esc(cur.code)}</span> sur le matériau (craie, scotch ou étiquette).</p>
+   <div class="hint" style="margin-top:12px">${blocCode("Écrivez "," sur le matériau (craie, scotch ou étiquette).")}</div>
    <label class="f" for="note">Commentaire (facultatif)</label><textarea class="t" id="note" rows="3" style="resize:vertical" placeholder="marque, défaut, remarque…">${esc(cur.note)}</textarea>`;
  }
  a.innerHTML=head+body;
@@ -788,7 +826,7 @@ function wizSaid(a){
  if($("#prev"))$("#prev").onclick=()=>{step--;render()};
  if($("#reprendre")){$("#reprendre").onclick=()=>{slotCible=cur.revoir;$("#cam").click()};$("#valide").onclick=()=>{cur.revoir=null;render()}}
  if($("#next"))$("#next").onclick=async()=>{trierDims(cur);if(step<last){step++;render()}else{if(resEnCours){$("#next").disabled=true;await resEnCours}cur.qte=Math.max(1,parseInt(cur.qte)||1);if(cur.type!=="maj")cur.unite="pièce";
-  cur.photos=cur.slots.filter(Boolean);const f=sansBrouillonPhotos(cur);delete f.revoir;delete f.reco;await dbPut(f);oublierBrouillon();await load();toast("Matériau enregistré : "+cur.code);screen="home";render()}};
+  cur.photos=cur.slots.filter(Boolean);const f=sansBrouillonPhotos(cur);delete f.revoir;delete f.reco;await dbPut(f);oublierBrouillon();await load();toast(f.codeProv?"Matériau enregistré (référence à confirmer)":"Matériau enregistré : "+f.code);setTimeout(envoiAuto,300);screen="home";render()}};
  const bind=k=>{const el=$("#"+k);if(el)el.oninput=()=>{cur[k]=el.value;if("Llhqte".includes(k)&&$("#next"))$("#next").disabled=!mesuresOk(cur);if(k==="nom")$("#next").disabled=!el.value.trim()}};
  ["nom","L","l","h","qte","note"].forEach(bind);
  photoClics(a);
@@ -888,6 +926,7 @@ function photoClics(a){
  catch(e){$("#app").innerHTML='<h1>Problème de stockage</h1><p class="hint">Le téléphone refuse d\'enregistrer les données. Ouvrez l\'app dans Chrome, pas en navigation privée.</p>';return}
  render();majLastStock();
  if(PHOTO_OPTI&&navigator.onLine)setTimeout(()=>PhotoOpti.charger(),1500);
+ setTimeout(()=>{remplirReserve();envoiAuto()},3000);setInterval(()=>{remplirReserve();envoiAuto()},60000);addEventListener("online",()=>setTimeout(()=>{remplirReserve();envoiAuto()},2000));
  if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js");
 })();
 

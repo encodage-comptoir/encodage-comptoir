@@ -1,6 +1,6 @@
 "use strict";
 // Caisse & stock du Comptoir des Matériaux. Tout est gardé sur l'appareil (IndexedDB) ; rien n'est écrit dans Impulsion.
-const VERSION="4.6 (essai)";
+const VERSION="4.7 (fiches de l'app jamais en double)";
 const CATS=[["SA","Sanitaire"],["PA","Parois de douche"],["CH","Châssis"],["PO","Portes"],["CAR","Carrelage"],["GRO","Gros œuvre"],["RA","Chauffage"],
  ["ELEC","Électricité"],["LUM","Luminaires"],["BOI","Bois"],["PAR","Parquet & bardage"],["LAM","Lambris"],["TOI","Toiture"],["ISO","Isolant"],
  ["Q","Quincaillerie"],["OUT","Outillage"],["ELECTRO","Électroménager"],["DIV","Divers"]];
@@ -466,6 +466,9 @@ async function integrerEnvois(){if(!syncPret())return 0;let n=0;
  const L=(await ficListe(SRV.envois)).filter(f=>f.name.endsWith(".json")&&!REG["envoiStock2:"+f.name]);
  for(const f of L){let o;try{o=await dechiffrer(await ficLire(f.path))}catch(e){if(e.status)throw e;continue}
   if(o&&!Array.isArray(o.fiches))o.fiches=fichesAncienEnvoi(o);
+  // App 9.0 et plus : chaque fiche a un identifiant. Une fiche déjà reçue (renvoyée après une coupure de réseau,
+  // ou présente dans deux envois) n'est jamais recréée.
+  if(o&&o.fiches.length){const ids=new Set(CAT.map(a=>a.idApp).filter(Boolean));o.fiches=o.fiches.filter(x=>x.type==="maj"||!x.id||!ids.has(x.id))}
   if(!o||!o.fiches.length){await putSet("envoiStock2:"+f.name,"vide");continue}
   const fiches=[];
   // référence déjà prise par un autre article (l'app ne connaissait pas toutes les références) : la suivante libre
@@ -478,7 +481,7 @@ async function integrerEnvois(){if(!syncPret())return 0;let n=0;
    if(neuf||majA)for(const p of x.photos||[]){try{ph.push(await envoyerPhoto(await (await fetch(p)).blob(),"stock"))}catch(e){if(!navigator.onLine)throw e}}
    fiches.push({...x,photos:ph})}
   const avant=CAT.length;n+=ajouterFiches(fiches,"app");
-  for(const a of CAT.slice(avant)){a.aVerif=f.name;a.envoi=f.name;const fx=fiches.find(x=>norm(x.code)===a.r);if(fx&&fx.refApp)a.refApp=fx.refApp;const x={...a};delete x.k;x.modifie=Date.now();ARTS[a.r]=x;await put("articles",x)}
+  for(const a of CAT.slice(avant)){a.aVerif=f.name;a.envoi=f.name;const fx=fiches.find(x=>norm(x.code)===a.r);if(fx&&fx.refApp)a.refApp=fx.refApp;if(fx&&fx.id)a.idApp=fx.id;const x={...a};delete x.k;x.modifie=Date.now();ARTS[a.r]=x;await put("articles",x)}
   // fiches « annonce existante » : emplacement et prix, et la nouvelle annonce (titre, description, photos)
   // qui remplacera celle du site après « Vérifié »
   for(const x of fiches.filter(x=>x.type==="maj"&&x.statut!=="introuvable")){const a=parRef(norm(x.annonce||x.code));if(!a)continue;
