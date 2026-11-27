@@ -68,7 +68,7 @@ def ajouter(z, src, dest):
 with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED) as z:
     z.writestr('.htaccess', HTACCESS)
     ajouter(z, os.path.join(racine, 'comptoir'), '')
-    for f in ['index.php', '.htaccess', '.user.ini', 'config.exemple.php', 'LISEZMOI.md', 'donnees/.htaccess', 'connexion.php']:
+    for f in ['index.php', '.htaccess', '.user.ini', 'config.exemple.php', 'LISEZMOI.md', 'donnees/.htaccess', 'connexion.php', 'sauvegarde.php']:
         ajouter(z, os.path.join(racine, 'api', f), 'api/' + f)
     z.writestr('api/config.php', CONFIG)
     # Les envois de l'app déjà faits pendant l'essai (chiffrés : lisibles avec l'ancienne phrase secrète).

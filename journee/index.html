@@ -143,7 +143,7 @@ body.said .steps i.on{background:#ffd800}
 <script src="editeur.js"></script>
 <script>
 "use strict";
-const VERSION="9.5 (journée : reconnaît les annonces déjà encodées)";
+const VERSION="9.6 (journée : annonces déjà encodées dès la photo)";
 // Deux apps, un seul code : l'app du quotidien (/encodage/) et l'app de la journée d'encodage (/encodage/journee/),
 // qui garde ses fiches à part. Journée : prénom + équipe obligatoires, encodage d'office, état « Bon état » et provenance
 // « Inventaire » sans les demander, référence en très grand, numéro d'ordre par équipe (A-001…) pour les étiquettes.
@@ -732,10 +732,10 @@ function ecranAnnonce(a){
 
 // ---------- Journée : reconnaître les annonces déjà encodées (Jérôme, 27/11/2026) ----------
 // Beaucoup d'articles ont déjà leur annonce (référence, prix, photos) sans que la référence soit écrite dessus.
-// Après les photos et les mesures, l'app propose les annonces existantes les plus proches : ressemblance de la photo
+// Dès la photo (avant les mesures : si l'annonce existe, on n'encode rien d'autre), l'app propose les annonces existantes les plus proches : ressemblance de la photo
 // (empreintes MobileCLIP des photos du site, calculées une fois et servies par le site), écart des mesures, catégorie
 // reconnue. Plan B sur le même écran : recherche par mots, référence ou mesures (aussi les annonces sans photo).
-let EMP=null,EMP_ESSAI=0,dvQ="",dvSel="";
+let EMP=null,EMP_ESSAI=0,dvQ="",dvSel="",dvQte=1;
 function encVec(v){let m=0;for(const a of v)m=Math.max(m,Math.abs(a));let t="";for(const a of v){const q=Math.round(a/(m||1)*127);t+=String.fromCharCode(q<0?q+256:q)}return btoa(t)}
 function decVec(b){const t=atob(b),v=new Float32Array(t.length);let n=0;for(let i=0;i<t.length;i++){const q=t.charCodeAt(i);v[i]=q>127?q-256:q;n+=v[i]*v[i]}n=Math.sqrt(n)||1;for(let i=0;i<v.length;i++)v[i]/=n;return v}
 async function chargerEmpreintes(){if(EMP&&EMP.size)return EMP;
@@ -761,10 +761,10 @@ const dimsAnn=x=>[x.L,x.l,x.h].some(Boolean)?[x.L||"?",x.l||"?",x.h||"?"].join("
 function ecranDoublon(a){
  if(!ANN){a.innerHTML='<p class="hint">Chargement des annonces…</p>';bar('');chargerAnnonces().then(render);return}
  if(!EMP){a.innerHTML='<p class="hint">Chargement des photos du stock…</p>';bar('');chargerEmpreintes().then(render);return}
- const choisir=x=>{const k=cur,n=Math.max(1,parseInt(k.qte)||1),autre=x.unite&&x.unite!=="pièce";
+ const choisir=x=>{const k=cur,n=Math.max(1,parseInt(dvQte)||1),autre=x.unite&&x.unite!=="pièce",mes=!k.sansDim&&dimsTri(k).length;
   cur={id:k.id,cree:k.cree,par:k.par,equipe:k.equipe,slots:k.slots,orig:k.orig,amel:k.amel,qual:k.qual,fait:k.fait,enCours:k.enCours,reco:k.reco,
    type:"maj",annonce:x.id,titreActuel:x.titre,statut:"trouvee",titreBase:x.titre,code:x.code||"",codeNouveau:!x.code,cat:x.cat,nom:x.nom||x.titre||"",
-   etat:x.etat||"Bon état",prov:"Inventaire",L:k.sansDim?x.L||"":k.L,l:k.sansDim?x.l||"":k.l,h:k.sansDim?x.h||"":k.h,sansDim:k.sansDim,qte:n,unite:"pièce",
+   etat:x.etat||"Bon état",prov:"Inventaire",L:mes?k.L:x.L||"",l:mes?k.l:x.l||"",h:mes?k.h:x.h||"",sansDim:k.sansDim,dimsPerso:!!mes,qte:n,unite:"pièce",
    note:autre?`Compté en pièces à la journée d'encodage (annonce en ${x.unite}).`:"",prix:"",matiere:x.matiere||"",couleur:x.couleur||"",lieu:x.lieu||"",propose:{},envoye:"",photos:[],dejaVu:x.id};
   dvSel="";dvQ="";step=S_STEPS.length-1;screen="wizs";render()};
  if(dvSel){const x=ANN.find(y=>y.id===dvSel);if(!x){dvSel="";return render()}
@@ -772,10 +772,13 @@ function ecranDoublon(a){
    <h1>${esc(x.titre||x.nom||"(sans titre)")}</h1>
    <div class="photos" style="margin-top:12px"><div class="ph"><img src="${cur.slots[0]}" alt="Votre photo"></div>${x.photos.slice(0,2).map(p=>`<div class="ph"><img src="${IMG_SITE+p}" alt="Photo de l'annonce"></div>`).join("")}</div>
    <p class="hint">À gauche votre photo, à droite celle de l'annonce.</p>
-   <div class="card recap"><dl><dt>Mesures de l'annonce</dt><dd>${esc(dimsAnn(x))}</dd><dt>Vos mesures</dt><dd>${cur.sansDim?"non pertinentes":esc(dimTxt(cur)||"?")}</dd><dt>Stock annoncé</dt><dd>${esc(x.stock||"?")} ${esc(x.unite||"")}</dd></dl></div>
-   <p class="hint">C'est le même article ? Aucune nouvelle fiche ne sera créée : l'annonce existante est confirmée avec vos photos et vos pièces comptées.</p>`;
+   <div class="card recap"><dl><dt>Mesures de l'annonce</dt><dd>${esc(dimsAnn(x))}</dd>${dimsTri(cur).length?`<dt>Vos mesures</dt><dd>${esc(dimTxt(cur))}</dd>`:""}<dt>Stock annoncé</dt><dd>${esc(x.stock||"?")} ${esc(x.unite||"")}</dd></dl></div>
+   <p class="hint">C'est le même article ? Aucune nouvelle fiche ne sera créée : l'annonce existante est confirmée avec votre photo, sans rien encoder d'autre.</p>
+   <label class="f" for="dvN">Combien de pièces ici ?</label>
+   <div class="qty"><button id="dvM" aria-label="Moins">−</button><input class="t" id="dvN" inputmode="numeric" value="${esc(dvQte)}"><button id="dvP" aria-label="Plus">+</button></div>`;
   bar(`<button class="big ghost back" id="non">Non</button><button class="big vif" id="oui">Oui, c'est celle-ci</button>`);
-  $("#non").onclick=()=>{dvSel="";render()};$("#oui").onclick=()=>choisir(x);return}
+  $("#non").onclick=()=>{dvSel="";render()};$("#oui").onclick=()=>{dvQte=$("#dvN").value;choisir(x)};
+  $("#dvN").oninput=e=>dvQte=e.target.value;$("#dvP").onclick=()=>{dvQte=(parseInt($("#dvN").value)||0)+1;$("#dvN").value=dvQte};$("#dvM").onclick=()=>{dvQte=Math.max(1,(parseInt($("#dvN").value)||1)-1);$("#dvN").value=dvQte};return}
  const att=!cur.reco&&RECO.etat!=="erreur"&&recoOn;if(att)analyser(cur);
  const q=dvQ.trim(),L=q?chercherAnnonces(q):candidats(cur).slice(0,5),sansEmp=!EMP.size;
  const row=({x,ph,dd})=>`<button class="item" data-dv="${esc(x.id)}"><div class="thumb">${x.photos[0]?`<img src="${IMG_SITE+x.photos[0]}" alt="" loading="lazy">`:esc(x.cat)}</div>
@@ -783,16 +786,16 @@ function ecranDoublon(a){
   ${ph!=null&&ph>.85?`<span class="pill ok">photo très proche</span> `:""}${dd!=null&&dd<.05?`<span class="pill ok">mêmes mesures</span>`:""}${!x.photos.length?`<span class="pill">pas de photo sur le site</span>`:""}</div></button>`;
  a.innerHTML=`<div class="top"><span class="brand">Déjà encodé ?</span><button class="chip" id="cancel">Annuler</button></div>
   <h1>Cet article a peut-être déjà une annonce</h1>
-  <p class="hint">${q?"Résultats de la recherche.":att?"Comparaison avec les photos du stock…":"Les annonces existantes les plus proches de votre photo et de vos mesures."} Touchez-en une pour comparer.</p>
+  <p class="hint">${q?"Résultats de la recherche.":att?"Comparaison avec les photos du stock…":"Les annonces existantes qui ressemblent le plus à votre photo. Si l'une d'elles est la bonne, pas besoin d'encoder."} Touchez-en une pour comparer.</p>
   ${sansEmp&&!q?`<div class="warn">Les photos du stock ne sont pas encore prêtes : seules les mesures et la catégorie servent à comparer. Cherchez aussi par mots.</div>`:""}
   <input class="t" id="dvQ" type="search" placeholder="Chercher : évier blanc, PO12, 69 56…" value="${esc(dvQ)}" style="margin:6px 0 10px">
   <div class="list">${L.length?L.map(row).join(""):`<p class="hint">Aucune annonce ne correspond.</p>`}</div>`;
  bar(`<button class="big ghost back" id="bk">Retour</button><button class="big vif" id="nouveau">Aucune : c'est nouveau</button>`);
  $("#cancel").onclick=()=>{dvQ="";screen="home";oublierBrouillon();render()};
- $("#bk").onclick=()=>{dvQ="";screen="wizs";step=1;render()};
- $("#nouveau").onclick=()=>{dvQ="";cur.dejaVu="non";screen="wizs";step=2;render()};
+ $("#bk").onclick=()=>{dvQ="";screen="wizs";step=0;render()};
+ $("#nouveau").onclick=()=>{dvQ="";cur.dejaVu="non";screen="wizs";step=1;render()};
  const i=$("#dvQ");let t=0;i.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{dvQ=i.value;render();const j=$("#dvQ");j.focus();j.setSelectionRange(j.value.length,j.value.length)},350)};
- a.querySelectorAll("[data-dv]").forEach(b=>b.onclick=()=>{dvSel=b.dataset.dv;render();scrollTo(0,0)})}
+ a.querySelectorAll("[data-dv]").forEach(b=>b.onclick=()=>{dvSel=b.dataset.dv;const x=ANN.find(y=>y.id===dvSel),n=parseInt(x&&x.stock);dvQte=x&&(!x.unite||x.unite==="pièce")&&n>0?n:1;render();scrollTo(0,0)})}
 // Préparation, une fois avant la journée (sur un ordinateur, avec la clé de la caisse) : empreinte de chaque photo
 // des annonces existantes, déposée sur le site. Les téléphones la reçoivent ensuite d'eux-mêmes.
 async function preparerEmpreintes(cle,maj){await chargerAnnonces();recoCharger();await RECO.wait;if(RECO.etat!=="pret")throw new Error("la reconnaissance photo ne se charge pas");
@@ -948,10 +951,10 @@ function wizSaid(a){
  bar(barre??((step>0?`<button class="big ghost back" id="prev">Retour</button>`:"")+`<button class="big vif" id="next" ${ok?"":"disabled"}>${step===last?"Enregistrer":"Suivant"}</button>`));
  $("#cancel").onclick=()=>{screen="home";oublierBrouillon();render()};
  if($("#prev"))$("#prev").onclick=()=>{if(cur.type==="maj"&&cur.dejaVu){const k=cur;screen="doublon";dvSel=k.annonce;
-   cur={...nouvelleFiche(k.par),id:k.id,cree:k.cree,slots:k.slots,orig:k.orig,amel:k.amel,qual:k.qual,fait:k.fait,enCours:k.enCours,reco:k.reco,L:k.sansDim?"":k.L,l:k.sansDim?"":k.l,h:k.sansDim?"":k.h,sansDim:k.sansDim,qte:k.qte};render();return}
+   cur={...nouvelleFiche(k.par),id:k.id,cree:k.cree,slots:k.slots,orig:k.orig,amel:k.amel,qual:k.qual,fait:k.fait,enCours:k.enCours,reco:k.reco,L:k.dimsPerso?k.L:"",l:k.dimsPerso?k.l:"",h:k.dimsPerso?k.h:"",sansDim:k.sansDim,qte:k.qte};render();return}
   step--;if(S_SAUT(step))step--;render()};
  if($("#reprendre")){$("#reprendre").onclick=()=>{slotCible=cur.revoir;$("#cam").click()};$("#valide").onclick=()=>{cur.revoir=null;render()}}
- if($("#next"))$("#next").onclick=async()=>{trierDims(cur);if(JOURNEE&&step===1&&!cur.dejaVu&&cur.type!=="maj"){dvSel="";screen="doublon";render();return}
+ if($("#next"))$("#next").onclick=async()=>{trierDims(cur);if(JOURNEE&&step===0&&!cur.dejaVu&&cur.type!=="maj"){dvSel="";screen="doublon";render();return}
   if(step<last){step++;if(S_SAUT(step))step++;render()}else{if(resEnCours){$("#next").disabled=true;await resEnCours}cur.qte=Math.max(1,parseInt(cur.qte)||1);if(cur.type!=="maj")cur.unite="pièce";
   cur.photos=cur.slots.filter(Boolean);const f=sansBrouillonPhotos(cur);delete f.revoir;delete f.reco;await dbPut(f);oublierBrouillon();await load();if(!JOURNEE)toast(f.codeProv?"Matériau enregistré (référence à confirmer)":"Matériau enregistré : "+f.code);setTimeout(envoiAuto,300);if(JOURNEE){openId=f.id;screen="reference"}else screen="home";render()}};
  const bind=k=>{const el=$("#"+k);if(el)el.oninput=()=>{cur[k]=el.value;if("Llhqte".includes(k)&&$("#next"))$("#next").disabled=!mesuresOk(cur);if(k==="nom")$("#next").disabled=!el.value.trim()}};

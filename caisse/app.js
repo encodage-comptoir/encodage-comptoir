@@ -1,6 +1,6 @@
 "use strict";
 // Caisse & stock du Comptoir des Matériaux. Tout est gardé sur l'appareil (IndexedDB) ; rien n'est écrit dans Impulsion.
-const VERSION="4.8 (étiquettes par équipe, dans l'ordre)";
+const VERSION="4.9 (supprimer des annonces, corbeille, logo du Comptoir)";
 const CATS=[["SA","Sanitaire"],["PA","Parois de douche"],["CH","Châssis"],["PO","Portes"],["CAR","Carrelage"],["GRO","Gros œuvre"],["RA","Chauffage"],
  ["ELEC","Électricité"],["LUM","Luminaires"],["BOI","Bois"],["PAR","Parquet & bardage"],["LAM","Lambris"],["TOI","Toiture"],["ISO","Isolant"],
  ["Q","Quincaillerie"],["OUT","Outillage"],["ELECTRO","Électroménager"],["DIV","Divers"]];
@@ -113,8 +113,8 @@ function calcStock(){STK={};const ev={};
   L.forEach(e=>{if(e.type==="correction"){s=e.q;compte=e.ts}else if(e.type==="entree")s=(s||0)+e.q;else{s=(s||0)-e.q;if(e.type==="vente")vendu+=e.q}});
   STK[a.r]={reste:s==null?null:r2(s),vendu:r2(vendu),compte,ev:L}})}
 const reste=a=>(STK[a.r]||{}).reste??(a.s==null?null:a.s);
-const statut=a=>{const r=reste(a);if(a.horsLigne)return "hors";if(r!=null&&r<=0)return (STK[a.r]||{}).vendu?"vendu":"rupture";return "ok"};
-const STATUTS={ok:["En stock","ok"],vendu:["Vendu","violet"],rupture:["Plus en stock","bad"],hors:["Hors ligne","jaune"]};
+const statut=a=>{const r=reste(a);if(a.supprime)return "supprime";if(a.horsLigne)return "hors";if(r!=null&&r<=0)return (STK[a.r]||{}).vendu?"vendu":"rupture";return "ok"};
+const STATUTS={ok:["En stock","ok"],vendu:["Vendu","violet"],rupture:["Plus en stock","bad"],hors:["Hors ligne","jaune"],supprime:["Dans la corbeille","bad"]};
 
 // Carrelage : vendu à la pièce, avec les m² que ça couvre (comme briques et pavés sur le site).
 // Impulsion le note au m² mais compte le stock en carreaux : prix ramené au carreau (m² = surface d'un carreau L1 × L2).
@@ -188,7 +188,7 @@ const CLI=[["nom","Nom ou société *"],["adr","Rue et n°"],["loc","Code postal
 function payNeuf(){pay={mode:"",recu:"",fnum:"",fpaye:"",cli:{},bonOn:false,bonNum:"",bonMt:""};remise={type:"",val:""}}
 payNeuf();
 function resultats(){const mots=sans(q).split(/\s+/).filter(Boolean);
- return CAT.filter(a=>(!cat||a.c===cat)&&(!mots.length||mots.every(m=>a.k.includes(m))))
+ return CAT.filter(a=>!a.supprime&&(!cat||a.c===cat)&&(!mots.length||mots.every(m=>a.k.includes(m))))
   .sort((a,b)=>((reste(a)??1)>0?0:1)-((reste(b)??1)>0?0:1))}
 const totalPanier=()=>r2(panier.reduce((t,l)=>t+(l.p||0)*(l.q||0),0));
 // Réduction en % (sur les articles, pas sur les bons d'achat vendus) ou arrondi : on tape le total voulu.
@@ -390,7 +390,7 @@ const aPayerV=v=>r2(v.total-(v.bon?v.bon.mt:0));
 const bonsVendusV=v=>r2(v.lignes.filter(l=>l.bon).reduce((t,l)=>t+l.p*l.q,0));
 const tvaV=v=>{const hors=bonsVendusV(v),base=r2(v.total-hors);return {ttc:v.total,ht:r2(htva(base)+hors),tva:dontTva(base)}};
 const cliTxt=c=>c?[c.nom,c.adr,c.loc,c.tva?"TVA "+c.tva:"",c.mail,c.tel].filter(Boolean):[];
-function ticketHtml(v){const T=tvaV(v);return `<div class="tk"><div class="tete"><img src="https://www.la-pile.be/img/logo-main.svg" alt="" onerror="this.remove()"><b>Comptoir des Matériaux · La Pile asbl</b><br><span class="muted">${v.facture?`Facture ${esc(v.facture.num)} · `:""}Ticket n° ${v.num} · ${dateBe(v.date)} ${v.heure}</span></div>
+function ticketHtml(v){const T=tvaV(v);return `<div class="tk"><div class="tete"><img src="${new URL("logo-comptoir-noir.png",location.href).href}" alt="Comptoir des Matériaux" onerror="this.remove()"><b>Comptoir des Matériaux · La Pile asbl</b><br><span class="muted">${v.facture?`Facture ${esc(v.facture.num)} · `:""}Ticket n° ${v.num} · ${dateBe(v.date)} ${v.heure}</span></div>
  ${v.facture&&v.facture.client?`<div class="tk-cli">${cliTxt(v.facture.client).map(esc).join("<br>")}</div>`:""}<hr>
  ${v.lignes.map(l=>`<div class="l"><span>${esc(qTxt(l))} ${esc(l.n)}${l.r?` <span class="muted">${esc(l.r)}</span>`:""}</span><span>${l.p<0?"− "+eur(-l.p*l.q):eur(l.p*l.q)}</span></div>`).join("")}<hr>
  <div class="l" style="font-size:18px;font-weight:800"><span>Total</span><span>${eur(v.total)}</span></div>
@@ -433,10 +433,11 @@ let stQ="",stCat="",stStat="",stTri="r",stPage=0;
 function stockListe(){const mots=sans(stQ).split(/\s+/).filter(Boolean);
  const eqF=stStat.startsWith("eq:")?stStat.slice(3):"";
  if(eqF)return CAT.filter(a=>a.eq===eqF&&(!mots.length||mots.every(m=>a.k.includes(m)))).sort((x,y)=>x.ord-y.ord);
- const L=CAT.filter(a=>(!stCat||a.c===stCat)&&(!stStat||statut(a)===stStat||(stStat==="nouveau"&&a.src)||(stStat==="sansprix"&&!a.p)||(stStat==="sanspoids"&&a.kg==null)||(stStat==="sansempl"&&!a.e))&&(!mots.length||mots.every(m=>a.k.includes(m))));
+ if(stStat==="supprime")return CAT.filter(a=>a.supprime&&(!mots.length||mots.every(m=>a.k.includes(m)))).sort((x,y)=>y.supprime-x.supprime);
+ const L=CAT.filter(a=>!a.supprime&&(!stCat||a.c===stCat)&&(!stStat||statut(a)===stStat||(stStat==="nouveau"&&a.src)||(stStat==="sansprix"&&!a.p)||(stStat==="sanspoids"&&a.kg==null)||(stStat==="sansempl"&&!a.e))&&(!mots.length||mots.every(m=>a.k.includes(m))));
  const cle={r:a=>a.r,n:a=>sans(a.n),e:a=>a.e||"~",s:a=>-(reste(a)??-1),p:a=>-(a.p||0)}[stTri];
  return L.sort((a,b)=>{const x=cle(a),y=cle(b);return x<y?-1:x>y?1:0})}
-function stockTotaux(){let n=0,val=0,kg=0;CAT.forEach(a=>{const r=reste(a);if(r>0){n++;val+=r*(a.p||0);if(a.kg!=null)kg+=r*a.kg}});return {n,val:r2(val),kg}}
+function stockTotaux(){let n=0,val=0,kg=0;CAT.forEach(a=>{if(a.supprime)return;const r=reste(a);if(r>0){n++;val+=r*(a.p||0);if(a.kg!=null)kg+=r*a.kg}});return {n,val:r2(val),kg}}
 // ---------- Fiches envoyées par l'app d'encodage (provisoire, demande de Jérôme du 24/10/2026) ----------
 // L'app d'encodage dépose sur le serveur du site (envois/) un fichier avec les annonces et les photos.
 // Ici : la liste, un lien pour revoir les annonces et photos, et « Vérifié » (noté sur cet appareil).
@@ -618,21 +619,22 @@ function brancherEnvois(){brancherEquipes();
  $$("[data-place]").forEach(b=>b.onclick=()=>marquerVerifie(b.dataset.place))}
 
 function ecranStock(){const L=stockListe(),T=stockTotaux(),PAR=100,pages=Math.ceil(L.length/PAR);if(stPage>=pages)stPage=0;
- const filtres={"":"Tous les statuts",ok:"En stock",vendu:"Vendus",rupture:"Plus en stock",hors:"Hors ligne",nouveau:"Nouvelles fiches",sansprix:"Sans prix",sanspoids:"Sans poids",sansempl:"Sans emplacement"};
+ const filtres={"":"Tous les statuts",ok:"En stock",vendu:"Vendus",rupture:"Plus en stock",hors:"Hors ligne",nouveau:"Nouvelles fiches",sansprix:"Sans prix",sanspoids:"Sans poids",sansempl:"Sans emplacement",supprime:`Corbeille (${CAT.filter(a=>a.supprime).length})`};
  [...new Set(CAT.map(a=>a.eq).filter(Boolean))].sort().forEach(eq=>filtres["eq:"+eq]="Équipe "+eq+" (dans l'ordre)");
  const th=(k,t,cl="")=>`<th class="${cl}"><button class="lien" data-tri="${k}" style="color:inherit;text-decoration:${stTri===k?"underline":"none"}">${t}</button></th>`;
  return equipesHtml()+envoisHtml()+`<div class="tuiles"><div class="tuile b"><b>${T.n}</b><span>articles en stock</span></div><div class="tuile j"><b>${eur0(T.val)}</b><span>valeur au prix de vente</span></div>
-  <div class="tuile v"><b>${kgTxt(T.kg)}</b><span>en stock (poids connus)</span></div><div class="tuile"><b>${CAT.filter(a=>!a.p).length}</b><span>articles sans prix</span></div></div>
+  <div class="tuile v"><b>${kgTxt(T.kg)}</b><span>en stock (poids connus)</span></div><div class="tuile"><b>${CAT.filter(a=>!a.p&&!a.supprime).length}</b><span>articles sans prix</span></div></div>
  <div class="outils"><input class="champ" id="stq" type="search" placeholder="Rechercher : nom, référence, emplacement (ou scanner)" value="${esc(stQ)}" autocomplete="off">
   <select class="champ" id="stCat"><option value="">Toutes les catégories</option>${CATS.map(c=>`<option value="${c[0]}" ${stCat===c[0]?"selected":""}>${c[1]}</option>`).join("")}</select>
   <select class="champ" id="stStat">${Object.entries(filtres).map(([k,t])=>`<option value="${k}" ${stStat===k?"selected":""}>${t}</option>`).join("")}</select>
   <button class="btn" id="nouvel">+ Nouvel article</button><button class="btn clair" id="importer">Importer des fiches</button><input type="file" id="fichier" accept=".csv,.json" hidden></div>
- <div class="tab-wrap"><table class="t"><thead><tr><th></th>${th("r","Référence")}${th("n","Nom")}<th>Catégorie</th>${th("e","Emplacement")}${th("s","Stock","r")}<th>Unité</th>${th("p","Prix TTC","r")}<th class="r">Poids</th><th>Matière</th><th>Statut</th></tr></thead><tbody>
+ ${selBarre(L)}
+ <div class="tab-wrap"><table class="t"><thead><tr><th style="width:34px"><input type="checkbox" id="selTout" title="Tout sélectionner sur cette page" ${L.length&&L.slice(stPage*PAR,(stPage+1)*PAR).every(a=>SEL.has(a.r))?"checked":""} style="width:18px;height:18px"></th><th></th>${th("r","Référence")}${th("n","Nom")}<th>Catégorie</th>${th("e","Emplacement")}${th("s","Stock","r")}<th>Unité</th>${th("p","Prix TTC","r")}<th class="r">Poids</th><th>Matière</th><th>Statut</th></tr></thead><tbody>
  ${L.slice(stPage*PAR,(stPage+1)*PAR).map(a=>{const r=reste(a),st=statut(a);
-  return `<tr class="cl" data-art="${esc(a.r)}"><td><span class="vig">${a.f?`<img src="${esc(a.f)}" alt="" loading="lazy" onerror="this.remove()">`:esc(a.c||"")}</span></td>
+  return `<tr class="cl${SEL.has(a.r)?" sel":""}" data-art="${esc(a.r)}"><td data-nosel><input type="checkbox" data-sel="${esc(a.r)}" ${SEL.has(a.r)?"checked":""} style="width:18px;height:18px" aria-label="Sélectionner ${esc(a.r)}"></td><td><span class="vig">${a.f?`<img src="${esc(a.f)}" alt="" loading="lazy" onerror="this.remove()">`:esc(a.c||"")}</span></td>
   <td><b>${esc(refAff(a))||'<span class="muted">sans réf.</span>'}</b>${a.eq&&a.ord?`<br><small class="muted">${esc(ordreEq(a))}${a.etq?" ✓ étiquette":""}</small>`:""}</td><td>${esc(a.n)}${a.src?' <span class="pill violet">nouvelle fiche</span>':""}${a.aVerif?' <span class="pill jaune">à vérifier : pas encore sur le site</span>':""}</td><td>${esc(catLabel(a.c)||a.c||"")}</td><td>${esc(a.e||"")}</td>
   <td class="r"><b>${r==null?"?":virg(r)}</b>${a.pm&&r>0?`<br><small class="muted">${m2Txt(a,r).trim()}</small>`:""}</td><td>${esc(a.u||"pièce")}</td><td class="r">${a.p?eur(a.p):'<span class="pill jaune">?</span>'}</td>
-  <td class="r">${a.kg!=null?virg(a.kg)+" kg":""}</td><td>${esc(a.m||"")}</td><td><span class="pill ${STATUTS[st][1]}">${STATUTS[st][0]}</span></td></tr>`}).join("")||'<tr><td colspan="11" class="vide">Aucun article.</td></tr>'}
+  <td class="r">${a.kg!=null?virg(a.kg)+" kg":""}</td><td>${esc(a.m||"")}</td><td><span class="pill ${STATUTS[st][1]}">${STATUTS[st][0]}</span></td></tr>`}).join("")||'<tr><td colspan="12" class="vide">Aucun article.</td></tr>'}
  </tbody></table></div>
  <div class="outils" style="margin-top:10px"><span class="muted">${L.length} article${L.length>1?"s":""}</span>${pages>1?`<span style="flex:1"></span><button class="btn clair petit" data-pg="-1" ${stPage?"":"disabled"}>‹ Précédents</button><span class="muted">page ${stPage+1} / ${pages}</span><button class="btn clair petit" data-pg="1" ${stPage<pages-1?"":"disabled"}>Suivants ›</button>`:""}</div>
  <p class="muted">Cliquez un article pour le modifier, noter une entrée, une sortie ou un comptage. ${nbFiches?`${nbFiches} fiche${nbFiches>1?"s":""} de l'app d'encodage ajoutée${nbFiches>1?"s":""}.`:""}</p>`}
@@ -642,10 +644,35 @@ function brancherStock(){brancherEnvois();const i=$("#stq");
  $("#stStat").onchange=e=>{stStat=e.target.value;stPage=0;render()};
  $$("[data-tri]").forEach(b=>b.onclick=()=>{stTri=b.dataset.tri;render()});
  $$("[data-pg]").forEach(b=>b.onclick=()=>{stPage+=+b.dataset.pg;render();scrollTo(0,0)});
- $$("[data-art]").forEach(t=>t.onclick=()=>ouvrirPanneau(t.dataset.art));
+ $$("[data-art]").forEach(t=>t.onclick=e=>{if(e.target.closest("[data-nosel]"))return;ouvrirPanneau(t.dataset.art)});
+ $$("[data-sel]").forEach(c=>c.onchange=()=>{c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);render()});
+ $$("[data-nosel]").forEach(td=>td.onclick=e=>{if(e.target===td){const c=td.querySelector("input");c.checked=!c.checked;c.onchange()}});
+ const st=$("#selTout");if(st)st.onchange=()=>{const P=stockListe().slice(stPage*100,(stPage+1)*100);P.forEach(a=>st.checked?SEL.add(a.r):SEL.delete(a.r));render()};
+ if($("#selSuppr"))$("#selSuppr").onclick=()=>supprimerArticles([...SEL]);
+ if($("#selRest"))$("#selRest").onclick=()=>restaurerArticles([...SEL]);
+ if($("#selVider"))$("#selVider").onclick=()=>{SEL.clear();render()};
  $("#nouvel").onclick=()=>ouvrirPanneau("",false,true);
  $("#importer").onclick=()=>$("#fichier").click();
  $("#fichier").onchange=e=>importerFichier(e.target.files[0])}
+
+// ---------- Supprimer des annonces (Jérôme, 27/11/2026) ----------
+// Sélection d'une ou plusieurs annonces, puis « Supprimer ». Rien n'est effacé : l'annonce va dans la corbeille
+// (filtre « Corbeille » du Stock), disparaît du site, de la recherche de la caisse et des totaux, et se restaure d'un clic.
+// Les ventes et mouvements passés gardent leur référence. La suppression suit sur les autres appareils de caisse.
+const SEL=new Set();
+function selBarre(L){const n=SEL.size;if(!n)return "";const corb=stStat==="supprime";
+ return `<div class="carte" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;margin-bottom:10px;background:var(--jaune-c)">
+  <b>${n} annonce${n>1?"s":""} sélectionnée${n>1?"s":""}</b><span style="flex:1"></span>
+  ${corb?`<button class="btn petit" id="selRest">Restaurer</button>`:`<button class="btn rouge petit" id="selSuppr">Supprimer</button>`}<button class="btn clair petit" id="selVider">Tout désélectionner</button></div>`}
+async function marquerSupprime(refs,v){const t=Date.now();let n=0;
+ for(const r of refs){const a=parRef(r);if(!a)continue;a.supprime=v;const x={...(ARTS[r]||{r}),supprime:v,modifie:t};ARTS[r]=x;await put("articles",x);n++}
+ calcStock();if(typeof planifierSync==="function")planifierSync(2e3);return n}
+async function supprimerArticles(refs){refs=refs.filter(r=>{const a=parRef(r);return a&&!a.supprime});if(!refs.length)return;
+ const noms=refs.slice(0,5).map(r=>r+" "+(parRef(r).n||"")).join("\n");
+ if(!confirm(`Supprimer ${refs.length>1?"ces "+refs.length+" annonces":"cette annonce"} ?\n\n${noms}${refs.length>5?"\n…":""}\n\nElle${refs.length>1?"s":""} ira${refs.length>1?"ont":""} dans la corbeille (Stock › filtre « Corbeille ») et disparaîtr${refs.length>1?"ont":"a"} du site. On peut toujours restaurer.`))return;
+ const n=await marquerSupprime(refs,Date.now());refs.forEach(r=>SEL.delete(r));fermerPanneau();toast(`${n} annonce${n>1?"s":""} dans la corbeille`);render()}
+async function restaurerArticles(refs){refs=refs.filter(r=>{const a=parRef(r);return a&&a.supprime});if(!refs.length)return;
+ const n=await marquerSupprime(refs,0);refs.forEach(r=>SEL.delete(r));fermerPanneau();toast(`${n} annonce${n>1?"s":""} restaurée${n>1?"s":""}`);render()}
 
 // Fiche article (panneau à droite)
 let panneauRef=null;
@@ -689,13 +716,14 @@ function ouvrirPanneau(r,refresh,nouveau){
   ${nouveau?"":`<div><h3>Historique</h3><div class="hist">${hist.map(e=>`<div><span>${dateBe(jour(new Date(e.ts)))}</span><span>${lib[e.type]}${e.motif?" · "+esc(MOTIFS[e.motif]||e.motif):""}${e.note?" · "+esc(e.note):""}${e.vid?" · ticket "+esc(e.vid.slice(11)):""}</span><b>${e.type==="correction"?"= ":e.type==="entree"?"+":"−"}${virg(e.q)}</b></div>`).join("")||'<div><span></span><span class="muted">Aucun mouvement depuis l\'export du 14/10.</span><b></b></div>'}
    <div><span></span><span>Stock de départ (export Impulsion ou fiche)</span><b>${a.s==null?"?":virg(a.s)}</b></div></div></div>`}
  </div>
- <div class="pied">${nouveau?"":`<button class="btn clair" id="aEtiq">Étiquette</button><button class="btn clair" id="aVendre">Ajouter au ticket</button>`}<span style="flex:1"></span><button class="btn clair" data-fermep>Fermer</button><button class="btn" id="aSave">Enregistrer</button></div></aside>`;
+ <div class="pied">${nouveau?"":a.supprime?`<button class="btn" id="aRest">Restaurer</button>`:`<button class="btn clair" id="aEtiq">Étiquette</button><button class="btn clair" id="aVendre">Ajouter au ticket</button><button class="btn rouge" id="aSuppr">Supprimer</button>`}<span style="flex:1"></span><button class="btn clair" data-fermep>Fermer</button><button class="btn" id="aSave">Enregistrer</button></div></aside>`;
  $("#panneau").hidden=false;
  $$("[data-fermep]").forEach(b=>b.onclick=fermerPanneau);
  if(nouveau)$("#aC").onchange=e=>{$("#aR").placeholder=prochaineRef(e.target.value)},$("#aR").placeholder=prochaineRef(a.c);
  $$("[data-mv]").forEach(b=>b.onclick=()=>formMouvement(a,b.dataset.mv));
  const v=$("#aVendre");if(v)v.onclick=()=>{fermerPanneau();screen="caisse";ajouterAuPanier(a)};
  const et=$("#aEtiq");if(et)et.onclick=()=>etiquettes([parRef(a.r)||a]);
+ if($("#aSuppr"))$("#aSuppr").onclick=()=>supprimerArticles([a.r]);if($("#aRest"))$("#aRest").onclick=()=>restaurerArticles([a.r]);
  $("#aSave").onclick=()=>enregistrerArticle(a,nouveau);
  if(!refresh&&!nouveau){const n=$("#aN");n&&n.blur()}}
 function fermerPanneau(){panneauRef=null;const p=$("#panneau");p.hidden=true;p.innerHTML=""}
@@ -853,7 +881,7 @@ function choixPeriode(){const auj=jour(),y=auj.slice(0,4),m=moisDe(auj),pm=moisA
  return `<div class="outils no-print">${Object.entries(P).map(([t,[x,z]])=>`<button class="chip ${d===x&&a===z?"sel":""}" data-per="${x}|${z}">${t}</button>`).join("")}
   <label class="muted">du <input class="champ" type="date" id="rDu" value="${d}" style="width:auto;display:inline-block"></label><label class="muted">au <input class="champ" type="date" id="rAu" value="${a}" style="width:auto;display:inline-block"></label></div>`}
 const perTxt=()=>{const [d,a]=periode();return d<="2000-01-01"?"toutes les ventes enregistrées":`du ${dateBe(d)} au ${dateBe(a)}`};
-const enTete=t=>`<div class="print-only" style="margin-bottom:10px"><img src="https://www.la-pile.be/img/logo-main.svg" alt="" style="height:40px" onerror="this.remove()"><h2>${t}</h2><p class="muted">Comptoir des Matériaux · La Pile asbl · ${perTxt()} · édité le ${dateBe(jour())}</p></div>`;
+const enTete=t=>`<div class="print-only" style="margin-bottom:10px"><img src="logo-comptoir-noir.png" alt="Comptoir des Matériaux" style="height:40px" onerror="this.remove()"><h2>${t}</h2><p class="muted">Comptoir des Matériaux · La Pile asbl · ${perTxt()} · édité le ${dateBe(jour())}</p></div>`;
 const RAPPORTS={stats:["Statistiques","ventes, poids, catégories"],compta:["Comptabilité","journal des recettes, TVA, Z du jour"],intradel:["Intradel","tonnages réemployés et déchets"],impulsion:["Impulsion","stock à jour, articles à retirer"],site:["Site","stock pour le site du Comptoir"]};
 function ecranRapports(){return `<div class="rapports"><nav class="menu-r">${Object.entries(RAPPORTS).map(([k,[t,s]])=>`<button data-rap="${k}" class="${rap===k?"sel":""}">${t}<small>${s}</small></button>`).join("")}</nav>
  <section class="carte">${({stats:rStats,compta:rCompta,intradel:rIntradel,impulsion:rImpulsion,site:rSite}[rap])()}</section></div>`}
@@ -964,7 +992,7 @@ const neufFiche=(a,P)=>a.nMax?[a.nMin||a.nMax,a.nMax]:P.neuf;
 const ficheSite=a=>{const ph=(a.fs||[a.f]).filter(p=>p&&/^https?:/.test(p)),P=Auto.proposer(a),nf=neufFiche(a,P);
  return {n:a.n,c:a.c,d:[a.L,a.l,a.h].map(num).filter(x=>x>0).sort((x,y)=>y-x),f:ph,de:a.dc||P.desc||a.d||"",m:a.m||"",et:a.et||"",cree:a.cree||0,
   ...(nf?{nf}:{}),...(P.co2?{co:P.co2}:{}),...(P.idees&&P.idees.length?{i:P.idees}:{})}};
-function stockSite(){return {maj:new Date().toISOString(),articles:CAT.filter(a=>!a.x).map(a=>({r:a.r,s:reste(a),p:a.p||0,u:a.u||"pièce",e:a.e||"",st:statut(a),...(a.src&&!a.aVerif?ficheSite(a):{})}))}}
+function stockSite(){return {maj:new Date().toISOString(),articles:CAT.filter(a=>!a.x).map(a=>({r:a.r,s:a.supprime?0:reste(a),p:a.p||0,u:a.u||"pièce",e:a.e||"",st:a.supprime?"hors":statut(a),...(a.src&&!a.aVerif?ficheSite(a):{})}))}}
 function rSite(){const S=stockSite(),n=k=>S.articles.filter(a=>a.st===k).length;
  return `<div class="titre"><h2>Site du Comptoir</h2></div>
  <p>Le site affiche le stock à partir du fichier <b>stock.json</b> produit ici : articles vendus retirés, quantités et prix à jour, nouvelles fiches ajoutées.</p>
@@ -1012,7 +1040,9 @@ const EXPORTS={
   CAT.forEach(a=>{const S=STK[a.r]||{},r=reste(a);rows.push([refAff(a),a.n,catLabel(a.c)||a.c||"",a.e||"",virg(a.s),virg(S.vendu||0),S.compte?dateBe(jour(new Date(S.compte))):"",virg(r),a.u||"pièce",dec(a.p),r>0?dec(r*(a.p||0)):"",a.m||"",a.kg==null?"":dec(a.kg)+(a.kgEst?" (estimé)":""),STATUTS[statut(a)][0],a.src?"fiche "+a.src:"export Impulsion"])});
   telecharger(`stock-a-jour-${jour()}.csv`,csv(rows))},
  retirer(){const v={};ventes.filter(x=>!x.annulee&&dansPeriode(x.date)).forEach(x=>x.lignes.forEach(l=>{if(l.id)v[l.id]=1}));
-  const rows=[["Référence","Nom","Emplacement","Stock actuel"]];Object.keys(v).map(parRef).filter(a=>a&&(reste(a)??1)<=0).forEach(a=>rows.push([refAff(a),a.n,a.e||"",virg(reste(a))]));
+  // Aussi les sorties hors vente (casse, don…) et les comptages qui ramènent le stock à zéro, et les annonces supprimées (corbeille).
+  MVT.filter(m=>!m.annule&&dansPeriode(m.date)).forEach(m=>v[m.r]=1);CAT.forEach(a=>{if(a.supprime)v[a.r]=1});
+  const rows=[["Référence","Nom","Emplacement","Stock actuel","Raison"]];Object.keys(v).map(parRef).filter(a=>a&&(a.supprime||(reste(a)??1)<=0)).forEach(a=>rows.push([refAff(a)||a.r,a.n,a.e||"",virg(reste(a)),a.supprime?"supprimée (corbeille)":(STK[a.r]||{}).vendu?"vendue":"sortie du stock"]));
   telecharger(`a-mettre-hors-ligne-${perNom()}.csv`,csv(rows))},
  site(){telecharger("stock.json",JSON.stringify(stockSite()),"application/json")}};
 
@@ -1030,9 +1060,22 @@ function ecranReglages(){return `<div class="titre"><h2>Réglages</h2></div><div
   <label class="f">BIC (facultatif)<input class="champ" id="rBic" value="${esc(REG.bic||"")}" placeholder="ex. GEBABEBB"></label><p class="muted" id="rIbanOk">${REG.iban?(ibanOk(REG.iban)?"IBAN valide.":"IBAN incorrect : vérifiez-le."):""}</p></div>
  ${carteSauvAuto()}
  ${carteSync()}
+ <div class="carte"><h3>Sauvegarde sur le serveur</h3><p class="muted">Chaque nuit, le serveur PlanetHoster fait un zip de toutes les données : ventes, mouvements et stock de toutes les caisses, fiches et photos de l'app d'encodage, comptes, réservations, stock du site. Les 30 derniers jours sont gardés, hors du site public.</p>
+  <div id="srvSauv" class="muted">${syncPret()?"Lecture…":"Reliez d'abord la caisse au site (Liaison avec le site)."}</div>
+  ${syncPret()?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn clair petit" id="srvSauvOk">Sauvegarder maintenant</button></div>`:""}</div>
  <div class="carte"><h3>Factures</h3><label class="f">Dernier n° de facture utilisé<input class="champ" id="dFact" value="${esc(REG.derniereFacture||"")}" placeholder="ex. F49-26"></label></div>
  <div class="carte"><h3>À propos</h3><p class="muted">Caisse & stock ${VERSION} · ${CAT.length} articles (export Impulsion du 14/10/2026, annonces du site, fiches) · ${ventes.length} tickets · ${MVT.length} mouvements.</p></div></div>`}
-function brancherReglages(){
+// Sauvegarde du serveur : dernière en date, liste des zips (téléchargeables), sauvegarde immédiate.
+async function majSauvServeur(faire){const el=$("#srvSauv");if(!el||!syncPret())return;
+ try{const j=await siteApi("c_sauvegarde",null,faire?{faire:1}:{}),d=j.derniere,mo=o=>(o/1048576).toFixed(1).replace(".",",")+" Mo";
+  el.innerHTML=(d?(d.ok?`Dernière sauvegarde : <b>${esc(new Date(d.quand).toLocaleString("fr-BE"))}</b> (${d.fichiers} fichiers, ${mo(d.octets)}).`:`<span style="color:var(--rouge)">Dernière sauvegarde ratée (${esc(new Date(d.quand).toLocaleString("fr-BE"))}) : ${esc(d.erreur||"")}</span>`):`<span style="color:var(--rouge)">Aucune sauvegarde sur le serveur pour l'instant : la tâche cron n'est pas encore active.</span>`)
+   +(d&&d.ok&&Date.now()-new Date(d.quand)>36*3600e3?`<br><span style="color:var(--rouge)">Plus de 36 heures sans sauvegarde : vérifiez la tâche cron dans N0C.</span>`:"")
+   +(j.liste.length?`<div style="margin-top:6px">${j.liste.slice(0,7).map(x=>`<button class="lien" data-zip="${esc(x.nom)}">${esc(x.nom)}</button> <span class="muted">${mo(x.octets)}</span>`).join("<br>")}${j.liste.length>7?`<br>… et ${j.liste.length-7} plus anciennes`:""}</div>`:"");
+  $$("[data-zip]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{const u=new URL(apiSite());u.searchParams.set("a","c_sauvegarde");u.searchParams.set("f",b.dataset.zip);
+   const r=await fetch(u,{method:"POST",headers:{"X-Cle-Caisse":REG.siteCle}});if(!r.ok)throw new Error(r.status);const x=document.createElement("a");x.href=URL.createObjectURL(await r.blob());x.download=b.dataset.zip;x.click()}
+   catch(e){toast("Téléchargement impossible",true)}b.disabled=false})}
+ catch(e){el.textContent="Le site ne répond pas : "+e.message}}
+function brancherReglages(){majSauvServeur();if($("#srvSauvOk"))$("#srvSauvOk").onclick=async()=>{const b=$("#srvSauvOk");b.disabled=true;b.textContent="Sauvegarde en cours…";await majSauvServeur(true);b.disabled=false;b.textContent="Sauvegarder maintenant"};
  $("#save").onclick=async()=>{const d=donneesSauvegarde();
   telecharger(`sauvegarde-caisse-${jour()}.json`,JSON.stringify(d),"application/json");await putSet("derniereSauvegarde",Date.now());render()};
  $("#restore").onclick=()=>$("#fRestore").click();
@@ -1054,10 +1097,10 @@ function bandeau(){const el=$("#bandeau");if(!el)return;let t,mal=false;
  if(!stockageKo&&sauvAuto==="pause"){el.textContent="Sauvegarde automatique en pause depuis le redémarrage du navigateur : cliquez ici pour la réactiver.";el.classList.add("mal");el.style.cursor="pointer";return}
  el.style.cursor="";
  if(stockageKo){t="Stockage indisponible dans ce navigateur (fenêtre privée ?) : les ventes ne sont pas gardées. Notez-les dans le carnet papier.";mal=true}
- else if(syncPret())t=Sync.etat==="err"?"Liaison en erreur : les ventes sont gardées sur cet appareil, mais pas encore copiées. Voir Réglages.":"Version d'essai : les ventes sont gardées sur cet appareil et copiées sur le serveur du site. Le carnet papier fait toujours foi.";
- else if(j==null||j>=7){t=`Version d'essai : les ventes ne sont gardées que dans ce navigateur. ${j==null?"Aucune sauvegarde faite":"Dernière sauvegarde il y a "+j+" jours"} : Réglages › Télécharger une sauvegarde.`;mal=ventes.length>0}
- else t="Version d'essai : les ventes sont gardées dans ce navigateur, dernière sauvegarde "+(j?"il y a "+j+" jour"+(j>1?"s":""):"aujourd'hui")+". Le carnet papier fait toujours foi.";
- el.textContent=t;el.classList.toggle("mal",mal)}
+ else if(syncPret()){if(Sync.etat==="err"){t="Liaison en erreur : les ventes sont gardées sur cet appareil, mais pas encore copiées sur le serveur. Voir Réglages.";mal=true}}
+ else if(j==null||j>=7){t=`Cet appareil n'est pas relié au serveur : les ventes ne sont gardées que dans ce navigateur. ${j==null?"Aucune sauvegarde faite":"Dernière sauvegarde il y a "+j+" jours"} : Réglages › Liaison avec le site.`;mal=ventes.length>0}
+ // Tout va bien : pas de bandeau (la caisse est en service, Jérôme 27/11/2026).
+ el.hidden=!t;el.textContent=t||"";el.classList.toggle("mal",mal)}
 
 // ---------- Sauvegarde automatique dans un dossier (Chrome ou Edge sur PC) ----------
 // Un fichier par jour, réécrit après chaque vente. Si le dossier est synchronisé (OneDrive, Google Drive),

@@ -408,6 +408,25 @@ switch ($a) {
     ftruncate($h, 0); rewind($h); fwrite($h, json_encode($d)); fflush($h); flock($h, LOCK_UN); fclose($h);
     rep(['prefixe' => $p, 'de' => $k + 1, 'a' => $k + $n]);
 
+  // ——— Sauvegarde quotidienne sur le serveur (sauvegarde.php, lancée chaque nuit par la tâche cron) ———
+  // La caisse voit la dernière sauvegarde, peut en lancer une tout de suite (faire=1) et télécharger un zip (f=nom).
+  case 'c_sauvegarde':
+    caisse();
+    global $CFG;
+    require_once __DIR__ . '/sauvegarde.php';
+    $f = (string)($_GET['f'] ?? '');
+    if ($f !== '') {
+      if (!preg_match('~^comptoir-\d{4}-\d{2}-\d{2}\.zip$~', $f) || !is_file(dossier_sauvegardes() . "/$f")) err('Sauvegarde introuvable.', 404);
+      header('Content-Type: application/zip');
+      header('Content-Disposition: attachment; filename="' . $f . '"');
+      header('Content-Length: ' . filesize(dossier_sauvegardes() . "/$f"));
+      readfile(dossier_sauvegardes() . "/$f");
+      exit;
+    }
+    if (!empty($_GET['faire'])) { try { sauvegarder($CFG); } catch (Throwable $e) { err('Sauvegarde ratée : ' . $e->getMessage(), 500); } }
+    $d = json_decode((string)@file_get_contents(__DIR__ . '/donnees/derniere-sauvegarde.json'), true) ?: null;
+    rep(['derniere' => $d, 'liste' => liste_sauvegardes()]);
+
   // ——— Reconnaître les annonces déjà encodées (journée d'encodage, Jérôme 27/11/2026) ———
   // Photo d'une annonce existante du site la-pile.be, servie depuis le site du Comptoir (même origine : l'app peut la lire
   // pour en calculer l'empreinte). Seulement les images de la galerie la-pile.be, gardées en cache.

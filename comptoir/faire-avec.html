@@ -38,7 +38,7 @@ function voir(f){document.querySelectorAll('[data-f]').forEach(b=>b.classList.to
  document.getElementById('liste').innerHTML=D.filter(a=>a.fo.includes(f)).map(a=>`<div class="carte-w"><a class="carte" href="article/${a.r}.html"><div class="img"><img loading="lazy" src="${a.v}" alt=""></div><div class="txt"><h3>${esc(a.t)}</h3><p class="prix">${esc(a.pt)}${a.pm?`<small class="prix-m2">${esc(a.pm)}</small>`:''}</p><ul class="mini-idees">${a.i.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div></a><button class="ajout-mini" data-ajout="${esc(JSON.stringify({r:a.r,t:a.t,p:a.p,pt:a.pt,v:a.v,s:a.s,st:a.st,o:a.o}))}">+ Ma liste</button></div>`).join('');
  history.replaceState(null,'','#'+encodeURIComponent(f));document.getElementById('titre-f').scrollIntoView({behavior:'smooth'})}
 document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>voir(b.dataset.f));
-fetch('donnees.json').then(r=>r.json()).then(d=>{D=d;const h=decodeURIComponent(location.hash.slice(1));if(h)voir(h)});
+Promise.all([fetch('donnees.json').then(r=>r.json()),fetch('stock.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([d,j])=>{const m={};((j&&j.articles)||[]).forEach(x=>m[x.r]=x);d=d.filter(a=>!['vendu','rupture','hors'].includes((m[a.r]||{}).st));D=d;const h=decodeURIComponent(location.hash.slice(1));if(h)voir(h)});
 </script>
 <footer class="pied"><div class="pied-in">
 <img src="img/logo-comptoir.png" alt="Comptoir des Matériaux" class="pied-logo">
