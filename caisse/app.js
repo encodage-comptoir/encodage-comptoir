@@ -1,6 +1,6 @@
 "use strict";
 // Caisse & stock du Comptoir des Matériaux. Tout est gardé sur l'appareil (IndexedDB) ; rien n'est écrit dans Impulsion.
-const VERSION="4.7 (fiches de l'app jamais en double)";
+const VERSION="4.8 (étiquettes par équipe, dans l'ordre)";
 const CATS=[["SA","Sanitaire"],["PA","Parois de douche"],["CH","Châssis"],["PO","Portes"],["CAR","Carrelage"],["GRO","Gros œuvre"],["RA","Chauffage"],
  ["ELEC","Électricité"],["LUM","Luminaires"],["BOI","Bois"],["PAR","Parquet & bardage"],["LAM","Lambris"],["TOI","Toiture"],["ISO","Isolant"],
  ["Q","Quincaillerie"],["OUT","Outillage"],["ELECTRO","Électroménager"],["DIV","Divers"]];
@@ -431,6 +431,8 @@ function imprimer(html){const w=open("","_blank");if(!w){toast("Autorisez les fe
 // ---------- Stock (comme la gestion des produits d'Impulsion, avec le stock calculé et l'historique) ----------
 let stQ="",stCat="",stStat="",stTri="r",stPage=0;
 function stockListe(){const mots=sans(stQ).split(/\s+/).filter(Boolean);
+ const eqF=stStat.startsWith("eq:")?stStat.slice(3):"";
+ if(eqF)return CAT.filter(a=>a.eq===eqF&&(!mots.length||mots.every(m=>a.k.includes(m)))).sort((x,y)=>x.ord-y.ord);
  const L=CAT.filter(a=>(!stCat||a.c===stCat)&&(!stStat||statut(a)===stStat||(stStat==="nouveau"&&a.src)||(stStat==="sansprix"&&!a.p)||(stStat==="sanspoids"&&a.kg==null)||(stStat==="sansempl"&&!a.e))&&(!mots.length||mots.every(m=>a.k.includes(m))));
  const cle={r:a=>a.r,n:a=>sans(a.n),e:a=>a.e||"~",s:a=>-(reste(a)??-1),p:a=>-(a.p||0)}[stTri];
  return L.sort((a,b)=>{const x=cle(a),y=cle(b);return x<y?-1:x>y?1:0})}
@@ -481,11 +483,12 @@ async function integrerEnvois(){if(!syncPret())return 0;let n=0;
    if(neuf||majA)for(const p of x.photos||[]){try{ph.push(await envoyerPhoto(await (await fetch(p)).blob(),"stock"))}catch(e){if(!navigator.onLine)throw e}}
    fiches.push({...x,photos:ph})}
   const avant=CAT.length;n+=ajouterFiches(fiches,"app");
-  for(const a of CAT.slice(avant)){a.aVerif=f.name;a.envoi=f.name;const fx=fiches.find(x=>norm(x.code)===a.r);if(fx&&fx.refApp)a.refApp=fx.refApp;if(fx&&fx.id)a.idApp=fx.id;const x={...a};delete x.k;x.modifie=Date.now();ARTS[a.r]=x;await put("articles",x)}
+  for(const a of CAT.slice(avant)){a.aVerif=f.name;a.envoi=f.name;const fx=fiches.find(x=>norm(x.code)===a.r);if(fx&&fx.refApp)a.refApp=fx.refApp;if(fx&&fx.id)a.idApp=fx.id;if(fx&&fx.equipe&&fx.ordre){a.eq=fx.equipe;a.ord=+fx.ordre}const x={...a};delete x.k;x.modifie=Date.now();ARTS[a.r]=x;await put("articles",x)}
   // fiches « annonce existante » : emplacement et prix, et la nouvelle annonce (titre, description, photos)
   // qui remplacera celle du site après « Vérifié »
   for(const x of fiches.filter(x=>x.type==="maj"&&x.statut!=="introuvable")){const a=parRef(norm(x.annonce||x.code));if(!a)continue;
    const y={...(ARTS[a.r]||{r:a.r}),modifie:Date.now(),src:a.src||"maj",envoi:f.name,aVerif:f.name,majAnnonce:1};
+   if(x.equipe&&x.ordre){y.eq=x.equipe;y.ord=+x.ordre;y.etq=0}
    if(a.e)y.e=a.e;if(a.p)y.p=a.p;if(x.titre||x.nom)y.n=x.titre||x.nom;if(x.descr)y.d=x.descr;if(x.photos.length)y.fs=x.photos;
    for(const k of ["L","l","h"])if(x[k])y[k]=x[k];if(x.matiere)y.m=x.matiere;if(x.etat)y.et=x.etat;
    Object.assign(a,y);indexer(a);ARTS[a.r]=y;await put("articles",y);n++}
@@ -559,17 +562,53 @@ function etiquettes(L,w){L=L.filter(a=>a&&a.r);if(!L.length){if(w)w.close();retu
   .q{flex:0 0 36mm;height:36mm}.q svg{width:36mm;height:36mm;display:block}
   .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1.2mm}
   .r{font-size:17pt;font-weight:700;letter-spacing:.3pt}.n{font-size:8.5pt;line-height:1.15;max-height:4.6em;overflow:hidden}
-  .p{font-size:12pt;font-weight:700}.l{font-size:8pt}.c{font-size:6.5pt;margin-top:auto}
+  .p{font-size:12pt;font-weight:700}.l{font-size:8pt}.c{font-size:6.5pt;margin-top:auto}.o{float:right;font-size:9pt;font-weight:700;border:1px solid #000;border-radius:2mm;padding:0 1.2mm}
   @media screen{body{background:#ddd}.e{background:#fff;margin:8px auto;box-shadow:0 1px 4px #0004}}</style></head><body>
   ${L.map(a=>`<div class="e"><div class="q">${qrRef(a.r)}</div><div class="t"><div class="r">${esc(a.r)}</div><div class="n">${esc(nomComplet(a))}</div>
-   ${prix(a)?`<div class="p">${prix(a)}</div>`:""}${a.e?`<div class="l">Emplacement ${esc(a.e)}</div>`:""}<div class="c">Comptoir des Matériaux</div></div></div>`).join("")}
+   ${prix(a)?`<div class="p">${prix(a)}</div>`:""}${a.e?`<div class="l">Emplacement ${esc(a.e)}</div>`:""}<div class="c">Comptoir des Matériaux${a.eq&&a.ord?`<span class="o">${esc(ordreEq(a))}</span>`:""}</div></div></div>`).join("")}
   <script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);w.document.close()}
-async function marquerVerifie(nom){const L=CAT.filter(a=>a.aVerif===nom).map(a=>({...a})),w=L.length?window.open("","_blank"):null;await putSet("envoiPlace:"+nom,new Date().toISOString());
+async function marquerVerifie(nom){const L=CAT.filter(a=>a.aVerif===nom&&!a.etq).map(a=>({...a})),w=L.length?window.open("","_blank"):null;await putSet("envoiPlace:"+nom,new Date().toISOString());
  // vérifié : les fiches de cet envoi peuvent passer sur le site
  for(const a of CAT.filter(a=>a.aVerif===nom)){a.aVerif="";const x={...(ARTS[a.r]||{r:a.r}),aVerif:"",modifie:Date.now()};ARTS[a.r]=x;await put("articles",x)}
  etiquettes(L,w);
  if(typeof planifierSync==="function")planifierSync(2e3);render()}
-function brancherEnvois(){
+// ---------- Journée d'encodage : étiquettes en flux tendu, équipe par équipe (Jérôme, 27/11/2026) ----------
+// Chaque fiche de l'app porte un numéro d'ordre par équipe (A-001, A-002…). Ici : où en est chaque équipe, les trous
+// (A-012 pas encore arrivée alors que A-013 est là), et l'impression des N suivantes en bande continue, dans l'ordre.
+// Une étiquette imprimée est notée (a.etq) : elle ne ressort pas, sauf « Réimprimer ».
+const ordreEq=a=>a.eq+"-"+String(a.ord).padStart(3,"0");
+let ETIQ_N=20;
+function equipesEtat(){const E={};CAT.forEach(a=>{if(!a.eq||!a.ord)return;(E[a.eq]=E[a.eq]||[]).push(a)});
+ return Object.keys(E).sort().map(eq=>{const L=E[eq].sort((x,y)=>x.ord-y.ord),max=L[L.length-1].ord,have=new Set(L.map(a=>a.ord));
+  const trous=[];for(let k=1;k<=max;k++)if(!have.has(k))trous.push(k);
+  const imp=L.filter(a=>a.etq),dern=imp.reduce((m,a)=>Math.max(m,a.ord),0),reste=L.filter(a=>!a.etq);
+  // prochaines dans l'ordre, sans sauter un trou
+  const suiv=[];for(const a of reste){if(trous.some(t=>t<a.ord&&t>dern))break;suiv.push(a)}
+  return {eq,L,max,trous,imp,reste,suiv,dern}})}
+function equipesHtml(){const E=equipesEtat();if(!E.length)return "";const o=k=>String(k).padStart(3,"0");
+ return `<div class="carte" style="margin-bottom:14px"><h3>Journée d'encodage : étiquettes par équipe</h3>
+  <p class="muted">Les fiches arrivent seules (toutes les minutes). Imprimez les suivantes de chaque équipe en une bande, dans l'ordre. Nombre par bande : <input class="champ" id="etiqN" type="number" min="1" max="200" value="${ETIQ_N}" style="width:80px;display:inline-block"> <button class="btn clair petit" id="recevoir">Recevoir maintenant</button></p>
+  ${E.map(e=>{const n=Math.min(ETIQ_N,e.suiv.length),bloque=e.reste.length>e.suiv.length&&e.suiv.length<ETIQ_N;
+   return `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--ligne,#ddd)">
+   <span style="flex:1;min-width:240px"><b>Équipe ${esc(e.eq)}</b> · ${e.L.length} reçue${e.L.length>1?"s":""} · ${e.imp.length} imprimée${e.imp.length>1?"s":""}${e.dern?` (jusqu'à ${esc(e.eq)}-${o(e.dern)})`:""}
+    ${e.trous.length?`<br><span style="color:#a15c00">Pas encore arrivée${e.trous.length>1?"s":""} : ${e.trous.slice(0,8).map(t=>esc(e.eq)+"-"+o(t)).join(", ")}${e.trous.length>8?"…":""}</span>`:""}</span>
+   ${n?`<button class="btn petit" data-etq="${esc(e.eq)}">Imprimer ${n} : ${esc(e.eq)}-${o(e.suiv[0].ord)} à ${esc(e.eq)}-${o(e.suiv[n-1].ord)}</button>`:`<span class="muted">Rien à imprimer</span>`}
+   ${bloque?`<button class="btn clair petit" data-etqsaut="${esc(e.eq)}">Sauter le trou et imprimer la suite</button>`:""}
+   ${e.imp.length?`<button class="btn clair petit" data-etqre="${esc(e.eq)}">Réimprimer…</button>`:""}</div>`}).join("")}</div>`}
+async function marquerImprimees(L){const t=Date.now();for(const a of L){a.etq=t;const x={...(ARTS[a.r]||{r:a.r}),eq:a.eq,ord:a.ord,etq:t,modifie:t};ARTS[a.r]=x;await put("articles",x)}}
+async function imprimerEquipe(eq,sauter){const e=equipesEtat().find(x=>x.eq===eq);if(!e)return;
+ const L=(sauter?e.reste:e.suiv).slice(0,ETIQ_N);if(!L.length)return;const w=window.open("","_blank");
+ etiquettes(L.map(a=>({...a})),w);await marquerImprimees(L);render()}
+function brancherEquipes(){if($("#etiqN"))$("#etiqN").onchange=e=>{ETIQ_N=Math.max(1,Math.min(200,parseInt(e.target.value)||20));render()};
+ if($("#recevoir"))$("#recevoir").onclick=async()=>{const b=$("#recevoir");b.disabled=true;b.textContent="Réception…";try{const n=await integrerEnvois();if(!n)toast("Rien de nouveau")}catch(e){toast("Le site ne répond pas",true)}render()};
+ $$("[data-etq]").forEach(b=>b.onclick=()=>imprimerEquipe(b.dataset.etq,false));
+ $$("[data-etqsaut]").forEach(b=>b.onclick=()=>imprimerEquipe(b.dataset.etqsaut,true));
+ $$("[data-etqre]").forEach(b=>b.onclick=()=>{const eq=b.dataset.etqre,e=equipesEtat().find(x=>x.eq===eq),r=prompt(`Réimprimer quelles fiches de l'équipe ${eq} ? (ex. 12-20)`,"");if(!r||!e)return;
+  const m=/^\s*(\d+)\s*(?:-\s*(\d+))?\s*$/.exec(r);if(!m)return toast("Écrivez par ex. 12-20",true);const de=+m[1],a=+(m[2]||m[1]);
+  const L=e.L.filter(x=>x.ord>=de&&x.ord<=a);if(!L.length)return toast("Aucune fiche dans cet intervalle",true);etiquettes(L.map(x=>({...x})))})}
+// Pendant la journée : réception des fiches toutes les minutes (au lieu de 5) quand la caisse est ouverte.
+setInterval(()=>{if(typeof syncPret==="function"&&syncPret()&&document.visibilityState==="visible")integrerEnvois().catch(()=>{})},60000);
+function brancherEnvois(){brancherEquipes();
  if($("#envGh"))$("#envGh").onclick=reprendreGithub;
  $$("[data-envoi]").forEach(b=>b.onclick=async()=>{const nom=b.dataset.envoi.split("/").pop();if(CAT.some(a=>a.envoi===nom))return verifEnvoi(nom);const w=window.open("","_blank");b.disabled=true;const t=b.textContent;b.textContent="Ouverture…";
   try{const o=await dechiffrer(await ficLire(b.dataset.envoi)),u=URL.createObjectURL(new Blob([o.html],{type:"text/html"}));
@@ -580,8 +619,9 @@ function brancherEnvois(){
 
 function ecranStock(){const L=stockListe(),T=stockTotaux(),PAR=100,pages=Math.ceil(L.length/PAR);if(stPage>=pages)stPage=0;
  const filtres={"":"Tous les statuts",ok:"En stock",vendu:"Vendus",rupture:"Plus en stock",hors:"Hors ligne",nouveau:"Nouvelles fiches",sansprix:"Sans prix",sanspoids:"Sans poids",sansempl:"Sans emplacement"};
+ [...new Set(CAT.map(a=>a.eq).filter(Boolean))].sort().forEach(eq=>filtres["eq:"+eq]="Équipe "+eq+" (dans l'ordre)");
  const th=(k,t,cl="")=>`<th class="${cl}"><button class="lien" data-tri="${k}" style="color:inherit;text-decoration:${stTri===k?"underline":"none"}">${t}</button></th>`;
- return envoisHtml()+`<div class="tuiles"><div class="tuile b"><b>${T.n}</b><span>articles en stock</span></div><div class="tuile j"><b>${eur0(T.val)}</b><span>valeur au prix de vente</span></div>
+ return equipesHtml()+envoisHtml()+`<div class="tuiles"><div class="tuile b"><b>${T.n}</b><span>articles en stock</span></div><div class="tuile j"><b>${eur0(T.val)}</b><span>valeur au prix de vente</span></div>
   <div class="tuile v"><b>${kgTxt(T.kg)}</b><span>en stock (poids connus)</span></div><div class="tuile"><b>${CAT.filter(a=>!a.p).length}</b><span>articles sans prix</span></div></div>
  <div class="outils"><input class="champ" id="stq" type="search" placeholder="Rechercher : nom, référence, emplacement (ou scanner)" value="${esc(stQ)}" autocomplete="off">
   <select class="champ" id="stCat"><option value="">Toutes les catégories</option>${CATS.map(c=>`<option value="${c[0]}" ${stCat===c[0]?"selected":""}>${c[1]}</option>`).join("")}</select>
@@ -590,7 +630,7 @@ function ecranStock(){const L=stockListe(),T=stockTotaux(),PAR=100,pages=Math.ce
  <div class="tab-wrap"><table class="t"><thead><tr><th></th>${th("r","Référence")}${th("n","Nom")}<th>Catégorie</th>${th("e","Emplacement")}${th("s","Stock","r")}<th>Unité</th>${th("p","Prix TTC","r")}<th class="r">Poids</th><th>Matière</th><th>Statut</th></tr></thead><tbody>
  ${L.slice(stPage*PAR,(stPage+1)*PAR).map(a=>{const r=reste(a),st=statut(a);
   return `<tr class="cl" data-art="${esc(a.r)}"><td><span class="vig">${a.f?`<img src="${esc(a.f)}" alt="" loading="lazy" onerror="this.remove()">`:esc(a.c||"")}</span></td>
-  <td><b>${esc(refAff(a))||'<span class="muted">sans réf.</span>'}</b></td><td>${esc(a.n)}${a.src?' <span class="pill violet">nouvelle fiche</span>':""}${a.aVerif?' <span class="pill jaune">à vérifier : pas encore sur le site</span>':""}</td><td>${esc(catLabel(a.c)||a.c||"")}</td><td>${esc(a.e||"")}</td>
+  <td><b>${esc(refAff(a))||'<span class="muted">sans réf.</span>'}</b>${a.eq&&a.ord?`<br><small class="muted">${esc(ordreEq(a))}${a.etq?" ✓ étiquette":""}</small>`:""}</td><td>${esc(a.n)}${a.src?' <span class="pill violet">nouvelle fiche</span>':""}${a.aVerif?' <span class="pill jaune">à vérifier : pas encore sur le site</span>':""}</td><td>${esc(catLabel(a.c)||a.c||"")}</td><td>${esc(a.e||"")}</td>
   <td class="r"><b>${r==null?"?":virg(r)}</b>${a.pm&&r>0?`<br><small class="muted">${m2Txt(a,r).trim()}</small>`:""}</td><td>${esc(a.u||"pièce")}</td><td class="r">${a.p?eur(a.p):'<span class="pill jaune">?</span>'}</td>
   <td class="r">${a.kg!=null?virg(a.kg)+" kg":""}</td><td>${esc(a.m||"")}</td><td><span class="pill ${STATUTS[st][1]}">${STATUTS[st][0]}</span></td></tr>`}).join("")||'<tr><td colspan="11" class="vide">Aucun article.</td></tr>'}
  </tbody></table></div>
