@@ -89,9 +89,15 @@ const ACCROCHE={"Portes":"Une porte de réemploi, à remettre en service pour un
 // 2. Le prix du neuf estimé × le rapport réemploi / neuf habituel au Comptoir pour cette famille (REF.R, calculé
 //    sur les articles qui ont les deux prix).
 // Les deux sont mêlés (le stock compte pour 85 % s'il y a au moins deux voisins avec un prix), puis l'état corrige :
-// neuf emballé +25 %, mauvais état −40 %. Enfin, jamais plus de 60 % du prix du neuf (plafond). Essai sur le catalogue (chaque article retiré puis reproposé) :
+// neuf emballé +25 %, mauvais état −40 %. Enfin, jamais moins de 40 % du prix du neuf (plancher) ; au-dessus de 60 %, c'est signalé. Essai sur le catalogue (chaque article retiré puis reproposé) :
 // 72 % des prix proposés à ±50 % du prix réel, 80 % quand la fiabilité est « bonne ».
-// Plafond (Jérôme, 27/11/2026) : jamais plus de 60 % du prix du neuf, compté sur le bas de la fourchette du neuf
+// Plancher (Jérôme, 27/11/2026) : jamais moins de 40 % du prix du neuf, soit une réduction de 60 % au plus.
+const PLANCHER=0.4;
+const arrHaut=v=>v<5?Math.ceil(v*10)/10:v<20?Math.ceil(v):v<200?Math.ceil(v/5)*5:Math.ceil(v/10)*10;
+const plancher=nf=>nf&&n(nf[0])>0?arrHaut(PLANCHER*n(nf[0])):null;
+// Prix trop chers : au-dessus de 60 % du neuf, seulement listés dans la caisse pour être corrigés à la main.
+// Les deux sont comptés sur le bas de la fourchette du neuf (c'est aussi sur lui que le site calcule « X % moins cher »).
+// Ancien commentaire : Plafond (Jérôme, 27/11/2026) : jamais plus de 60 % du prix du neuf, compté sur le bas de la fourchette du neuf
 // (c'est aussi sur lui que le site calcule « X % moins cher que le neuf »).
 const PLAFOND=0.6;
 const arrBas=v=>v<5?Math.floor(v*10)/10:v<20?Math.floor(v):v<200?Math.floor(v/5)*5:Math.floor(v/10)*10;
@@ -103,11 +109,11 @@ function prixPropose(a,V,fam,neuf,u){const s=n(a.L)*n(a.l)/1e4,taille=x=>u==="pi
  const ratio=REF.R&&(REF.R[fam]||REF.R["*"]),nv=neuf&&ratio?(neuf[0]+neuf[1])/2*ratio:null;
  let v=st!=null&&nv!=null?(P.length>=2?0.85*st+0.15*nv:0.5*st+0.5*nv):st??nv;if(v==null)return null;
  const [k,etat]=ETAT(a.et);v=Math.max(1,rond(v*k));
- const pl=plafond(neuf),plaf=pl!=null&&v>PLAFOND*n(neuf[0]);if(plaf)v=pl;
+ const pb=plancher(neuf),plaf=pb!=null&&v<PLANCHER*n(neuf[0]);if(plaf)v=pb;const cher=neuf&&v>PLAFOND*n(neuf[0]);
  const ecart=P.length>=2?Math.max(...P.map(o=>o.v))/Math.max(0.01,Math.min(...P.map(o=>o.v))):9;
  const fiab=P.length>=3&&ecart<=2.5?"bonne":P.length>=2||(P.length&&nv!=null)?"moyenne":"faible";
  return {v,pct:pctNeuf(v,neuf),fiab,etat,plaf,voisins:P.slice(0,4).map(o=>({r:o.x.r,n:o.x.n,p:o.x.p})),
-  base:[st!=null?`${P.length} article${P.length>1?"s":""} semblable${P.length>1?"s":""} du stock`:"",nv!=null?`neuf × ${Math.round(ratio*100)} % (habituel au Comptoir pour cette famille)`:"",etat,plaf?"ramené à 60 % du neuf":""].filter(Boolean).join(" · ")}}
+  base:[st!=null?`${P.length} article${P.length>1?"s":""} semblable${P.length>1?"s":""} du stock`:"",nv!=null?`neuf × ${Math.round(ratio*100)} % (habituel au Comptoir pour cette famille)`:"",etat,plaf?"remonté à 40 % du neuf":"",cher?"au-dessus de 60 % du neuf : à vérifier":""].filter(Boolean).join(" · ")}}
 // Pourcentage du prix du neuf (bas de la fourchette, comme le site) pour un prix donné.
 const pctNeuf=(p,nf)=>p>0&&nf&&n(nf[0])>0?Math.round(100*p/n(nf[0])):null;
 // Prix du neuf d'un article de la caisse : saisi dans la caisse, sinon celui du catalogue harmonisé (même unité ;
@@ -153,4 +159,4 @@ function proposer(a,sauf){if(!REF)return {};const V=voisins(a,sauf),u=a.u||"piè
  const idees=Object.keys(ci).filter(i=>ci[i]>=2&&okMat(i)).sort((p,q)=>ci[q]-ci[p]).slice(0,3);
  const nf=a.nMax?[n(a.nMin)||n(a.nMax),n(a.nMax)]:neuf;
  return {famille:fam,neuf,co2:co2(a,fam),desc:descPropose(a,fam,idees),idees,nom:nomPropose(a),prix:prixPropose(a,V,fam,nf,u)}}
-return {charger,proposer,voisins,pctNeuf,neufArticle,plafond,PLAFOND}})();
+return {charger,proposer,voisins,pctNeuf,neufArticle,plafond,PLAFOND,plancher,PLANCHER}})();
